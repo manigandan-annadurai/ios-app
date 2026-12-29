@@ -66,7 +66,6 @@
   .glyph { color: var(--glyph); background: color-mix(in srgb, var(--glyph) 15%, var(--surface)); }
   .chip { @apply relative inline-flex min-h-10 items-center gap-2 rounded-full border border-line-strong/50 bg-surface px-3.5 text-sm font-medium transition-colors hover:border-line-strong; }
   .chip[aria-pressed='true'], .chip:has(input:checked) { @apply border-brand bg-brand text-on-brand; }
-  [data-tone] .chip:has(input:checked) { @apply border-tone bg-tone text-on-tone; }
   .chip:has(input:checked) .tint { color: inherit !important; }
   .link { @apply font-semibold text-brand underline decoration-brand/30 underline-offset-4 transition-colors hover:decoration-brand; }
   .row-hover { @apply transition-colors hover:bg-sunken/60; }

@@ -40,7 +40,7 @@ function PayForm({ payee, onClose, accounts, categories, recent }) {
   })
   return (
     <Sheet title="Pay" onClose={onClose} onSubmit={form.submit} dirty={form.dirty} initialFocus="[name=amountPaise]" footer={<Button type="submit" className="flex-1" pending={form.pending}>Open Google Pay</Button>}>
-      <div className="space-y-5" data-tone="out">
+      <div className="space-y-5">
         <div>
           <p className="text-xl leading-tight font-bold tracking-tight break-words">{merchant}</p>
           {payee.name && <p className="mt-0.5 text-sm break-all text-muted">{payee.upiId}</p>}

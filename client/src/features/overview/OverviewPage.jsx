@@ -117,7 +117,7 @@ function Week({ data }) {
 // In the first week of a month, points to the month that just ended.
 function MonthReady({ data }) {
   if (!data.period.live || !data.hasTransactions || data.period.days > 7) return null
-  return <Link to="/summary" className="mb-6 flex min-h-12 items-center gap-3 rounded-card border bg-surface px-4 py-2.5 font-semibold"><CalendarCheck className="size-5 text-brand" aria-hidden="true" /><span className="flex-1">Your {formatMonth(shiftMonth(data.month, -1)).split(' ')[0]} summary is ready</span><ArrowRight className="size-4 text-brand" aria-hidden="true" /></Link>
+  return <Link to="/summary" className="flex min-h-12 items-center gap-3 rounded-card border bg-surface px-4 py-2.5 text-sm font-semibold"><CalendarCheck className="size-5 text-brand" aria-hidden="true" /><span className="flex-1">Your {formatMonth(shiftMonth(data.month, -1)).split(' ')[0]} summary is ready</span><ArrowRight className="size-4 text-brand" aria-hidden="true" /></Link>
 }
 export function OverviewPage() {
   const month = useMonth()
@@ -128,8 +128,7 @@ export function OverviewPage() {
     <Page title="Overview" intro={<Greeting action={<QuickAction />} />} month={month}>
       <Loaded query={query} skeleton={skeleton}>{data => (
         <div className={`stagger transition-opacity duration-200 ${query.isPlaceholderData ? 'opacity-60' : ''}`}>
-          <BackupNudge /><MonthReady data={data} />
-          <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"><PaydayPanel position={data.position} live={data.period.live} /><Upcoming position={data.position} /></div>
+          <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"><div className="min-w-0 space-y-3"><PaydayPanel position={data.position} live={data.period.live} /><MonthReady data={data} /><BackupNudge /></div><Upcoming position={data.position} /></div>
           <MoneyFlow month={data.month} live={data.period.live} totals={data.monthTotals} />
           <BudgetAlerts data={data} />
           {data.owedPaise > 0 && <p className="mt-8 flex flex-wrap items-center justify-between gap-x-4 border-y py-2.5"><span>People owe you <Money paise={data.owedPaise} className="font-semibold" /></span>{more('/owed', 'See who')}</p>}

@@ -90,7 +90,7 @@ The app cannot confirm a payment, and Google Pay may refuse some codes opened th
 
 **Your name:** setup asks what to call you, and Overview greets you by it. It is stored in the `profile` table on the phone and can be changed in Settings. The web app uses the name from sign-up.
 
-**Colours:** money in is green, spending is coral and moves between your own accounts are blue. A sign, arrow or word always says the same. Each spending category keeps one of five colours for its icon. The colours are set at the top of `client/src/styles/index.css` and chosen in `client/src/lib/tones.js`.
+**Colours:** money in is green, spending is coral and moves between your own accounts are blue. A sign, arrow or word always says the same. Buttons and chosen options are dark green, so red is left for spending and problems. Each spending category keeps one of five colours for its icon. The colours are set at the top of `client/src/styles/index.css` and chosen in `client/src/lib/tones.js`.
 
 **Lock, reminders and widget**
 

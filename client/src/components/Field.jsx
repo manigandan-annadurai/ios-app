@@ -51,16 +51,18 @@ export function MoneyField({ form, name, hint, ...rest }) {
 }
 export const FormError = ({ form }) => form.errors.root ? <div role="alert" className="rounded-card bg-danger-soft px-4 pt-1.5 pb-3"><ErrorText>{form.errors.root.message}</ErrorText></div> : null
 
-export function Choices({ legend, name, value, onChange, options, error, hideLegend }) {
+// oneLine slides sideways on a phone instead of taking more lines. extra comes after the last choice.
+export function Choices({ legend, name, value, onChange, options, error, hideLegend, oneLine, extra }) {
   return (
-    <fieldset>
+    <fieldset className="min-w-0">
       <legend className={hideLegend ? 'sr-only' : 'mb-2 text-sm font-semibold'}>{legend}</legend>
-      <div className="flex flex-wrap gap-2">
+      <div className={oneLine ? '-mx-5 -my-1 flex gap-2 overflow-x-auto px-5 py-1 [scrollbar-width:none] motion-safe:scroll-smooth sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden' : 'flex flex-wrap gap-2'}>
         {options.map(o => (
-          <label key={o.value} className="chip cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand">
+          <label key={o.value} className="chip shrink-0 whitespace-nowrap cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand">
             <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="sr-only" />{o.icon}{o.label}
           </label>
         ))}
+        {extra}
       </div>
       <ErrorText>{error?.message}</ErrorText>
     </fieldset>
@@ -72,7 +74,7 @@ export function Segmented({ legend, name, value, onChange, options }) {
       <legend className="sr-only">{legend}</legend>
       <div className="flex rounded-card bg-sunken p-1">
         {options.map(o => (
-          <label key={o.value} className="relative flex min-h-9 flex-1 cursor-pointer whitespace-nowrap items-center justify-center rounded-[10px] px-2 text-center text-[13px] font-semibold text-muted transition-colors duration-300 hover:text-ink has-checked:bg-surface has-checked:text-ink has-checked:shadow-sm in-data-tone:has-checked:text-tone has-focus-visible:outline-2 has-focus-visible:outline-brand sm:text-sm">
+          <label key={o.value} className="relative flex min-h-9 flex-1 cursor-pointer whitespace-nowrap items-center justify-center rounded-[10px] px-2 text-center text-[13px] font-semibold text-muted transition-colors duration-300 hover:text-ink has-checked:bg-surface has-checked:text-ink has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-brand sm:text-sm">
             <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="sr-only" />{o.label}
           </label>
         ))}

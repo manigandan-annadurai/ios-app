@@ -18,6 +18,7 @@ const shortMonthName = show({ month: 'short' })
 export const formatMonth = month => longMonth(`${month}-01`)
 export const formatShortMonth = month => shortMonthName(`${month}-01`)
 
+export const lateText = (date, today) => { const n = daysBetween(date, today); return `${n} ${n === 1 ? 'day' : 'days'} late` }
 export function dueText(date, today) {
   const n = daysBetween(today, date)
   if (n === 0) return 'Due today'

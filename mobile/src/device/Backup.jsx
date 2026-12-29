@@ -1,14 +1,14 @@
 import { useMutation } from '@tanstack/react-query'
 import { addDays } from '@domain/dates.js'
-import { ArchiveRestore, Download, Upload } from 'lucide-react'
+import { ArchiveRestore, Download, Upload, X } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { Button } from '@app/components/Button.jsx'
+import { Button, IconButton } from '@app/components/Button.jsx'
 import { ErrorText } from '@app/components/Field.jsx'
 import { Section } from '@app/components/Page.jsx'
 import { ConfirmDialog } from '@app/components/Sheet.jsx'
 import { useToast } from '@app/components/Toast.jsx'
 import { openBackup, restore, saveBackup } from '@app/lib/api.js'
-import { formatFullDate, todayIn } from '@app/lib/dates.js'
+import { formatDate, formatFullDate, todayIn } from '@app/lib/dates.js'
 import { useSession } from '@app/lib/session.jsx'
 import { backupDue } from './plan.js'
 import { useDevice, useSetPreferences } from './useDevice.js'
@@ -51,12 +51,16 @@ export function BackupNudge() {
   const today = todayIn(user.timezone)
   const due = preferences && backupDue({ preferences, since: user.since })
   if (!due || due > today) return null
+  const last = preferences.lastBackup
   return (
-    <section aria-label="Backup reminder" className="reveal mb-6 rounded-card border bg-surface p-4">
-      <p className="flex items-center gap-2 font-semibold"><ArchiveRestore className="size-5 text-brand" aria-hidden="true" />Save a backup</p>
-      <p className="mt-1 text-sm text-muted">{preferences.lastBackup ? `Your last one was on ${formatFullDate(preferences.lastBackup)}.` : 'You have not saved one yet.'} Your records are only on this phone.</p>
-      <div className="mt-3 flex gap-2"><Button size="sm" pending={save.isPending} onClick={() => save.mutate()}>Save now</Button><Button size="sm" look="quiet" onClick={() => note({ backupLater: addDays(today, 7) })}>Remind me in a week</Button></div>
-      <ErrorText>{save.error && 'The backup could not be saved. Try again.'}</ErrorText>
+    <section aria-label="Backup reminder" className="reveal rounded-card border bg-surface pr-1 pl-4">
+      <div className="flex min-h-12 items-center gap-2">
+        <ArchiveRestore className="size-5 shrink-0 text-brand" aria-hidden="true" />
+        <p className="min-w-0 flex-1 text-sm text-muted">{last ? `Last backup ${last.slice(0, 4) === today.slice(0, 4) ? formatDate(last) : formatFullDate(last)}` : 'No backup saved yet'}</p>
+        <Button size="sm" look="quiet" className="text-brand!" pending={save.isPending} onClick={() => save.mutate()}>Save now</Button>
+        <IconButton label="Remind me in a week" icon={X} onClick={() => note({ backupLater: addDays(today, 7) })} />
+      </div>
+      {save.error && <div className="pr-3 pb-3"><ErrorText>The backup could not be saved. Try again.</ErrorText></div>}
     </section>
   )
 }

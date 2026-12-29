@@ -2,7 +2,6 @@ import { LoaderCircle } from 'lucide-react'
 
 const LOOK = {
   primary: 'bg-brand text-on-brand hover:opacity-90',
-  tone: 'bg-tone text-on-tone hover:opacity-90 duration-300',
   secondary: 'border border-line-strong/60 bg-surface text-ink hover:border-line-strong hover:bg-sunken/50',
   quiet: 'text-ink hover:bg-sunken',
   danger: 'border border-danger/50 text-danger hover:bg-danger-soft',

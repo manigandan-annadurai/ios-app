@@ -1,4 +1,4 @@
-import { Link2, Trash2, Undo2 } from 'lucide-react'
+import { ChevronDown, Link2, Trash2, Undo2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { Controller, useWatch } from 'react-hook-form'
 import { z } from 'zod'
@@ -121,15 +121,23 @@ function EntryForm({ transaction, preset = {}, open, onClose, onSaved, accounts,
   }, [merchant, type]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const paise = parseRupees(amount)
+  // Everything that is usually left as it is. It opens by itself when it already holds something, or a problem to fix.
+  const [details, setDetails] = useState(Boolean(transaction || (!payback && (preset.merchant || preset.note))))
+  const [method, date, note, shares] = useWatch({ control: form.control, name: ['method', 'date', 'note', 'shares'] })
+  const wrong = ['merchant', 'method', 'date', 'note', 'shares'].some(f => form.errors[f])
+  useEffect(() => { if (wrong) setDetails(true) }, [wrong])
+  const filledIn = [!moves && !payback && merchant, shares?.length > 0 && 'split', note && 'note', receipt.dirty && 'receipt'].filter(Boolean)
+  const canAdd = [!moves && !payback && (type === 'income' ? 'who paid' : 'a shop'), 'a note', receipt.field && 'a receipt'].filter(Boolean)
+  const summary = [date === today ? 'Today' : date && formatDate(date), !moves && METHODS[method], ...filledIn].filter(Boolean).join(', ') + (filledIn.length ? '' : `. Add ${canAdd.length > 1 ? `${canAdd.slice(0, -1).join(', ')} or ${canAdd.at(-1)}` : canAdd[0]}`)
   const typeOptions = options({ ...TYPES, repayment: 'Repay' }).filter(o => o.value !== 'payback' && (o.value !== 'repayment' || cards.length || type === 'repayment') && (o.value !== 'transfer' || liquid.length > 1 || type === 'transfer') && (!transaction?.occurrenceId || o.value === type))
   return (
     <>
       <Sheet title={transaction ? 'Edit transaction' : 'Add transaction'} onClose={onClose} onSubmit={form.submit} dirty={form.dirty || receipt.dirty} initialFocus="[name=amountPaise]"
         footer={<>
           {transaction && <Button look="danger" icon={Trash2} onClick={() => setConfirming(true)}>Delete</Button>}
-          <Button type="submit" look="tone" data-tone={tone} className="flex-1" pending={form.pending || receipt.pending}>{transaction ? 'Save changes' : `Save ${TYPES[type].toLowerCase()}`}</Button>
+          <Button type="submit" className="flex-1" pending={form.pending || receipt.pending}>{transaction ? 'Save changes' : `Save ${TYPES[type].toLowerCase()}`}</Button>
         </>}>
-        <div className="space-y-5" data-tone={tone}>
+        <div className="space-y-5">
           {payback ? <p className="font-semibold">{initial.merchant} paid you back</p> : <Segmented legend="Transaction type" name={typeName} value={type} onChange={changeType} options={typeOptions} />}
           <AmountField form={form} id="entry-amount" tone={tone} keypad={keypad} onFocus={() => setKeypad(true)} />
           <FormError form={form} />
@@ -137,20 +145,23 @@ function EntryForm({ transaction, preset = {}, open, onClose, onSaved, accounts,
           {type === 'refund' && (
             <SelectField form={form} name="refundOfId" label="Original expense" hint="Linking keeps the refund from exceeding what you paid." options={[{ value: '', label: 'Not linked' }, ...originalList.map(t => ({ value: t.id, label: `${formatDate(t.localDate)}, ${t.merchant || categories.find(c => c.id === t.categoryId)?.name}, ${money(t.amountPaise)}` }))]} />
           )}
-          {type === 'expense' && <SplitFields form={form} paise={paise} onFocus={() => setKeypad(false)} />}
           {!moves && !payback && !(type === 'refund' && linked) && (
             <CategoryField form={form} categories={fitting} recentIds={recent.categoryIds} />
           )}
           <SelectField form={form} name="accountId" label={type === 'income' || payback ? 'Received in' : type === 'refund' ? 'Refunded to' : moves ? 'From' : 'Paid from'} options={accountOptions(moves || payback || type === 'income' ? liquid : usable)} />
           {moves && <SelectField form={form} name="toAccountId" label={type === 'repayment' ? 'Card' : 'To'} placeholder="Choose an account" options={accountOptions(type === 'repayment' ? cards : liquid.filter(a => a.id !== accountId || a.id === toAccountId))} />}
-          {!moves && <>
-            {!payback && <div onFocus={e => e.target.type !== 'radio' && setKeypad(false)}><TextField form={form} name="merchant" label={type === 'income' ? 'Received from' : 'Merchant'} hint={recalled ? 'Filled in the way you recorded this shop last time.' : undefined} optional inputProps={{ list: 'recent-merchants', maxLength: 80 }} /></div>}
-            <datalist id="recent-merchants">{recent.merchants.map(m => <option key={m} value={m} />)}</datalist>
-            <Controller control={form.control} name="method" render={({ field }) => <Choices legend="Payment method" name={`${typeName}-method`} value={field.value} onChange={field.onChange} options={options({ ...METHODS, bank: 'Bank' })} />} />
-          </>}
-          <TextField form={form} name="date" type="date" label="Date" inputProps={{ max: today }} />
-          <div onFocus={() => setKeypad(false)}><TextField form={form} name="note" label="Note" optional /></div>
-          {receipt.field}
+          <button type="button" aria-expanded={details} onClick={() => { setDetails(!details); setKeypad(false) }} className="row-hover flex min-h-14 w-full items-center gap-3 rounded-card border bg-surface px-4 py-2 text-left">
+            <span className="min-w-0 flex-1"><span className="block font-semibold">More details</span>{!details && <span className="block truncate text-sm text-muted">{summary}</span>}</span>
+            <ChevronDown className={`size-5 shrink-0 text-muted transition-transform duration-200 ${details ? 'rotate-180' : ''}`} aria-hidden="true" />
+          </button>
+          {details && <div className="reveal space-y-5">
+            {!moves && !payback && <div onFocus={() => setKeypad(false)}><TextField form={form} name="merchant" label={type === 'income' ? 'Received from' : 'Merchant'} hint={recalled ? 'Filled in the way you recorded this shop last time.' : undefined} optional inputProps={{ list: 'recent-merchants', maxLength: 80 }} /><datalist id="recent-merchants">{recent.merchants.map(m => <option key={m} value={m} />)}</datalist></div>}
+            <TextField form={form} name="date" type="date" label="Date" inputProps={{ max: today }} />
+            {!moves && <Controller control={form.control} name="method" render={({ field }) => <Choices legend="Payment method" name={`${typeName}-method`} value={field.value} onChange={field.onChange} options={options({ ...METHODS, bank: 'Bank' })} />} />}
+            <div onFocus={() => setKeypad(false)}><TextField form={form} name="note" label="Note" optional /></div>
+            {receipt.field}
+            {type === 'expense' && <SplitFields form={form} paise={paise} onFocus={() => setKeypad(false)} />}
+          </div>}
           {transaction?.type === 'expense' && (
             <Button look="secondary" icon={Undo2} onClick={() => open({ preset: { type: 'refund', refundOfId: transaction.id, categoryId: transaction.categoryId, accountId: transaction.accountId, merchant: transaction.merchant, method: transaction.method } })}>Record a refund</Button>
           )}

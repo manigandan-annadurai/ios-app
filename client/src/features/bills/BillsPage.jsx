@@ -5,7 +5,7 @@ import { Glyph } from '../../components/Glyph.jsx'
 import { Money } from '../../components/Money.jsx'
 import { Page, Section } from '../../components/Page.jsx'
 import { Badge, Empty, Loaded, Progress } from '../../components/Status.jsx'
-import { daysBetween, dueText, formatDate, formatDay } from '../../lib/dates.js'
+import { daysBetween, dueText, lateText, formatDate, formatDay } from '../../lib/dates.js'
 import { toInput } from '../../lib/money.js'
 import { groupLate, owed } from '../../lib/overdue.js'
 import { useApi, useNames } from '../../lib/queries.js'
@@ -41,28 +41,41 @@ export function BillsPage() {
         const stopped = commitments.filter(c => c.stoppedOn)
 
         const icon = (o, statement) => <Glyph name={names.category(o.categoryId)?.icon} type={statement ? 'repayment' : undefined} colour={statement ? 'var(--move)' : categoryColour(o.categoryId, names.categories)} className="size-10" />
-        const row = (o, statement, inGroup) => (
-          <li key={o.id} className={`flex flex-wrap items-center gap-x-3 gap-y-3 ${inGroup ? 'py-3' : 'py-4'}`}>
-            {!inGroup && icon(o, statement)}
+        const amounts = (o, statement) => <div className="text-right"><Money paise={o.remainingPaise} className="font-semibold" />{o.paidPaise > 0 && <p className="text-sm text-muted"><Money paise={o.paidPaise} /> paid of <Money paise={o.amountPaise} /></p>}{statement && o.minimumRemainingPaise > 0 && <p className="text-sm text-muted">Minimum <Money paise={o.minimumRemainingPaise} /></p>}</div>
+        const actions = (o, statement, look) => statement
+          ? <Button look="secondary" {...look} disabled={!liquid.length} aria-label={`Repay ${o.name}, ${formatDate(o.dueDate)}`} onClick={() => openEntry({ preset: { type: 'repayment', toAccountId: o.accountId, accountId: liquid[0].id, amountPaise: toInput(o.remainingPaise) } })}>Repay</Button>
+          : <><Button look="secondary" {...look} aria-label={`${o.incoming ? 'Mark received' : 'Mark paid'}: ${o.name}, ${formatDate(o.dueDate)}`} onClick={() => setSheet({ pay: find(o.id) })}>{o.incoming ? 'Mark received' : 'Mark paid'}</Button><IconButton label={`Change or skip ${o.name}, ${formatDate(o.dueDate)}`} icon={SlidersHorizontal} onClick={() => setSheet({ adjust: find(o.id) })} /></>
+        const row = (o, statement) => (
+          <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-3 py-4">
+            {icon(o, statement)}
             <div className="min-w-0 flex-1 basis-28">
-              {!inGroup && <p className="font-semibold">{o.name}{statement && <span className="font-normal text-muted"> statement</span>}</p>}
+              <p className="font-semibold">{o.name}{statement && <span className="font-normal text-muted"> statement</span>}</p>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">{formatDay(o.dueDate)}{o.dueDate < today ? <Badge tone="bad" icon={CircleAlert}>{dueText(o.dueDate, today)}</Badge> : <span>{dueText(o.dueDate, today)}</span>}{o.instalments && <span>Instalment {o.number} of {o.instalments}</span>}{o.viaCard && <Badge>Counted in card statement</Badge>}</p>
             </div>
-            <div className="text-right"><Money paise={o.remainingPaise} className="font-semibold" />{o.paidPaise > 0 && <p className="text-sm text-muted"><Money paise={o.paidPaise} /> paid of <Money paise={o.amountPaise} /></p>}{statement && o.minimumRemainingPaise > 0 && <p className="text-sm text-muted">Minimum <Money paise={o.minimumRemainingPaise} /></p>}</div>
-            <div className="flex gap-1 max-sm:w-full">
-              {statement
-                ? <Button look="secondary" className="max-sm:flex-1" disabled={!liquid.length} aria-label={`Repay ${o.name}`} onClick={() => openEntry({ preset: { type: 'repayment', toAccountId: o.accountId, accountId: liquid[0].id, amountPaise: toInput(o.remainingPaise) } })}>Repay</Button>
-                : <><Button look="secondary" className="max-sm:flex-1" aria-label={`${o.incoming ? 'Mark received' : 'Mark paid'}: ${o.name}, ${formatDate(o.dueDate)}`} onClick={() => setSheet({ pay: find(o.id) })}>{o.incoming ? 'Mark received' : 'Mark paid'}</Button><IconButton label={`Change or skip ${o.name}, ${formatDate(o.dueDate)}`} icon={SlidersHorizontal} onClick={() => setSheet({ adjust: find(o.id) })} /></>}
-            </div>
+            {amounts(o, statement)}
+            <div className="flex gap-1 max-sm:w-full">{actions(o, statement, { className: 'max-sm:flex-1' })}</div>
           </li>
         )
         const group = (title, rows) => rows.length > 0 && <Section title={title} aside={<Money paise={owed(rows)} className="font-bold" />}><ul className="stagger divide-y">{rows.map(o => row(o, o.kind === 'statement'))}</ul></Section>
+        // One line for each late date. The button moves below only when a long amount needs the space.
+        const lateRow = o => (
+          <li key={o.id} className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 py-2">
+            <div className="min-w-0 flex-1 basis-20"><p className="font-semibold whitespace-nowrap">{formatDay(o.dueDate)}</p><p className="text-sm whitespace-nowrap text-danger">{lateText(o.dueDate, today)}</p>{o.viaCard && <Badge>Counted in card statement</Badge>}</div>
+            {amounts(o, o.kind === 'statement')}
+            <div className="flex items-center">{actions(o, o.kind === 'statement', { size: 'sm' })}</div>
+          </li>
+        )
+        const lateNote = ({ items }) => {
+          const [first, last] = [items[0], items.at(-1)]
+          const inOrder = first.instalments && last.number - first.number === items.length - 1
+          return inOrder ? `Instalments ${first.number} to ${last.number} of ${first.instalments}` : `${items.length} dates not paid, since ${formatDate(first.dueDate)}`
+        }
         const lateGroup = g => g.items.length === 1 ? row(g.items[0], g.items[0].kind === 'statement') : (
           <li key={g.key} className="py-4">
             <div className="flex items-center gap-3">{icon(g.items[0], g.items[0].kind === 'statement')}
-              <div className="min-w-0 flex-1"><p className="font-semibold">{g.name}</p><p className="mt-0.5 text-sm text-muted">{g.items.length} dates not paid, since {formatDate(g.items[0].dueDate)}</p></div>
+              <div className="min-w-0 flex-1"><p className="font-semibold">{g.name}</p><p className="mt-0.5 text-sm text-muted">{lateNote(g)}</p></div>
               <Money paise={g.remainingPaise} className="font-semibold" /></div>
-            <ul aria-label={`Overdue dates for ${g.name}`} className="mt-2 ml-5 divide-y border-l-2 border-danger pl-4">{g.items.map(o => row(o, o.kind === 'statement', true))}</ul>
+            <ul aria-label={`Overdue dates for ${g.name}`} className="mt-2 ml-5 divide-y border-l-2 border-danger pl-4">{g.items.map(lateRow)}</ul>
           </li>
         )
         const commitmentRow = c => (
