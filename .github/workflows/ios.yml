@@ -66,6 +66,10 @@ jobs:
           # Finish setup with made-up data, then open an add link with the app open and again with it closed.
           xcrun simctl terminate "$phone" "$app"
           sqlite3 "$db" "UPDATE profile SET onboardedAt='2026-01-01', paydayDay=1; INSERT INTO accounts (id, name, type, openingPaise, createdAt) VALUES ('aaaaaaaaaaaaaaaaaaaaaaaa', 'Test bank', 'savings', 5000000, '2026-01-01');"
+          # Nobody is there to tap "Open", so this simulator is told the link is allowed.
+          for from in com.apple.CoreSimulator.CoreSimulatorBridge com.apple.springboard; do
+            xcrun simctl spawn "$phone" defaults write com.apple.launchservices.schemeapproval "$from-->ledgerly" -string "$app"
+          done
           xcrun simctl launch "$phone" "$app"
           sleep 20
           xcrun simctl openurl "$phone" 'ledgerly://add?amount=250&note=App%20open'
