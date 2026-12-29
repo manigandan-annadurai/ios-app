@@ -1,3 +1,4 @@
+import { App as Device } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { IonApp, IonContent, IonLabel, IonPage, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react'
@@ -21,6 +22,10 @@ import { SettingsPage } from '@app/features/settings/SettingsPage.jsx'
 import { EntryProvider, useEntry } from '@app/features/transactions/EntryProvider.jsx'
 import { TransactionsPage } from '@app/features/transactions/TransactionsPage.jsx'
 import { useSession } from '@app/lib/session.jsx'
+import { readEntryLink } from './entryLink.js'
+
+// The browser preview has no app links, so it takes one from the address: /?link=ledgerly://add
+const previewLink = Capacitor.isNativePlatform() ? null : new URLSearchParams(location.search).get('link')
 
 const MORE = [['/accounts', 'Accounts', Wallet], ['/budgets', 'Budgets', PieChart], ['/goals', 'Goals', Target], ['/reports', 'Reports', ChartNoAxesColumn], ['/settings', 'Settings', Settings]]
 const MorePage = () => (
@@ -37,6 +42,17 @@ function AddButton() {
   return <button type="button" aria-label="Add transaction" onClick={() => openEntry()} className="mx-2 grid size-11 shrink-0 place-items-center self-center rounded-card bg-brand text-on-brand active:translate-y-px"><Plus className="size-6" aria-hidden="true" /></button>
 }
 AddButton.isTabButton = true
+// iOS holds a link that starts the app until this listens, so it also works before the first screen is ready.
+function EntryLinks() {
+  const openEntry = useEntry()
+  useEffect(() => {
+    const open = link => { const preset = readEntryLink(link); if (preset) openEntry({ preset, keepOpen: true }) }
+    if (previewLink) open(previewLink)
+    const listener = Device.addListener('appUrlOpen', e => open(e.url))
+    return () => { listener.then(l => l.remove()) }
+  }, [openEntry])
+  return null
+}
 function Tabs() {
   return (
     <IonTabs>
@@ -80,7 +96,7 @@ export function App() {
       <ToastProvider>
         {!user ? <Plain><div className="px-6 py-12"><BrandMark /><div className="mt-8">{status === 'error' ? <LoadError error={error} retry={retry} /> : <LoadingRows rows={3} />}</div></div></Plain>
           : !user.onboarded ? <Plain><OnboardingPage /></Plain>
-            : <IonReactRouter><EntryProvider><Tabs /></EntryProvider></IonReactRouter>}
+            : <IonReactRouter><EntryProvider><EntryLinks /><Tabs /></EntryProvider></IonReactRouter>}
       </ToastProvider>
     </IonApp>
   )

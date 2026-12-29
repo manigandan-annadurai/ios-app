@@ -65,6 +65,15 @@ In Xcode, choose the App target, set your team under Signing & Capabilities, cho
 
 **Before publishing:** change `com.example.ledgerly` to your own identifier in `mobile/capacitor.config.json` and in Xcode. App Store privacy details and listing are not prepared.
 
+**Add an expense after paying with Google Pay**
+
+The link `ledgerly://add` opens the Add screen with UPI selected. `amount`, `note` and `merchant` are optional, as in `ledgerly://add?amount=120&note=Lunch`. Nothing is saved until you tap Save. iOS does not let apps see Google Pay payments, so the link is opened by an automation in the Shortcuts app:
+
+1. Automation > New Automation > App. Choose Google Pay, select only "Is Closed", and choose Run Immediately.
+2. Add the action "Open URLs" with `ledgerly://add`.
+
+In a browser preview, open `/?link=ledgerly://add`.
+
 **About the data**
 
 - The file is not encrypted by the app. It relies on the phone's own lock and storage protection.

@@ -63,10 +63,22 @@ jobs:
           test "$count" -gt 0
           xcrun simctl spawn "$phone" launchctl list | grep -q "$app" || { echo 'The app stopped running'; exit 1; }
           echo 'The app is still running'
+          # Finish setup with made-up data, then open an add link with the app open and again with it closed.
+          xcrun simctl terminate "$phone" "$app"
+          sqlite3 "$db" "UPDATE profile SET onboardedAt='2026-01-01', paydayDay=1; INSERT INTO accounts (id, name, type, openingPaise, createdAt) VALUES ('aaaaaaaaaaaaaaaaaaaaaaaa', 'Test bank', 'savings', 5000000, '2026-01-01');"
+          xcrun simctl launch "$phone" "$app"
+          sleep 20
+          xcrun simctl openurl "$phone" 'ledgerly://add?amount=250&note=App%20open'
+          sleep 10
+          xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/link-open.png" || true
+          xcrun simctl terminate "$phone" "$app"
+          xcrun simctl openurl "$phone" 'ledgerly://add?amount=349&note=App%20closed'
+          sleep 25
+          xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/link-closed.png" || true
       - uses: actions/upload-artifact@v7
         if: always() && inputs.simulator
         with:
           name: Simulator-screenshot
-          path: ${{ runner.temp }}/simulator.png
+          path: ${{ runner.temp }}/*.png
           if-no-files-found: ignore
           retention-days: 14

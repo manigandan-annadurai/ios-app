@@ -4,11 +4,12 @@ import { TransactionSheet } from './TransactionSheet.jsx'
 
 const EntryContext = createContext(() => {})
 // openEntry() adds, openEntry({ transaction }) edits, openEntry({ preset }) starts part-filled.
+// keepOpen leaves an entry that is already being filled in as it is.
 export const useEntry = () => useContext(EntryContext)
 export function EntryProvider({ children }) {
   const [entry, setEntry] = useState(null)
   const toast = useToast()
-  const open = useCallback((options = {}) => setEntry({ options, id: Date.now() }), [])
+  const open = useCallback(({ keepOpen, ...options } = {}) => setEntry(now => keepOpen && now ? now : { options, id: Date.now() }), [])
   return (
     <EntryContext value={open}>
       {children}
