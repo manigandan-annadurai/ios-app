@@ -40,13 +40,13 @@ function PayForm({ payee, onClose, accounts, categories, recent }) {
   })
   return (
     <Sheet title="Pay" onClose={onClose} onSubmit={form.submit} dirty={form.dirty} initialFocus="[name=amountPaise]" footer={<Button type="submit" className="flex-1" pending={form.pending}>Open Google Pay</Button>}>
-      <div className="space-y-5">
+      <div className="space-y-5" data-tone="out">
         <div>
           <p className="text-xl leading-tight font-bold tracking-tight break-words">{merchant}</p>
           {payee.name && <p className="mt-0.5 text-sm break-all text-muted">{payee.upiId}</p>}
           <p className="mt-2 text-sm text-muted">{payee.name ? 'This name comes from the code. ' : ''}Check the name Google Pay shows before you enter your UPI PIN.</p>
         </div>
-        <AmountField form={form} id="pay-amount" fixed={Boolean(payee.amountPaise)} keypad={keypad} onFocus={() => setKeypad(true)} />
+        <AmountField form={form} id="pay-amount" tone="out" fixed={Boolean(payee.amountPaise)} keypad={keypad} onFocus={() => setKeypad(true)} />
         <FormError form={form} />
         <CategoryField form={form} categories={categories} recentIds={recent.categoryIds} />
         <div onFocus={() => setKeypad(false)}><SelectField form={form} name="accountId" label="Paid from" hint="Choose the same account in Google Pay." options={accountOptions(accounts)} /></div>

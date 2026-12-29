@@ -55,7 +55,7 @@ function TransferForm({ banks, onClose }) {
   return (
     <Sheet title={TITLE} onClose={onClose} onSubmit={form.submit} dirty={form.dirty} initialFocus="[name=amountPaise]" footer={<Button type="submit" className="flex-1" pending={form.pending}>Open Google Pay</Button>}>
       <div className="space-y-5">
-        <AmountField form={form} id="transfer-amount" keypad={keypad} onFocus={() => setKeypad(true)} />
+        <AmountField form={form} id="transfer-amount" tone="move" keypad={keypad} onFocus={() => setKeypad(true)} />
         <FormError form={form} />
         <div className="space-y-5" onFocus={() => setKeypad(false)}>
           <SelectField form={form} name="accountId" label="From" hint="Choose this same bank in Google Pay. MG Wallet cannot choose it for you." options={accountOptions(banks)} inputProps={{ onChange: e => { form.setValue('accountId', e.target.value); if (e.target.value === to) receive(other(to)) } }} />

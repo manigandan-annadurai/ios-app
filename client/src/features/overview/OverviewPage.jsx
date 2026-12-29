@@ -2,7 +2,7 @@ import { keepPreviousData } from '@tanstack/react-query'
 import { ArrowDown, ArrowRight, ArrowUp, CircleAlert, CircleCheck, Minus, ReceiptText, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '../../components/Button.jsx'
-import { CategoryIcon } from '../../components/CategoryIcon.jsx'
+import { Glyph } from '../../components/Glyph.jsx'
 import { Money } from '../../components/Money.jsx'
 import { Page, Section, useMonth } from '../../components/Page.jsx'
 import { Badge, Empty, Loaded, Skeleton } from '../../components/Status.jsx'
@@ -10,10 +10,12 @@ import { toQuery } from '../../lib/api.js'
 import { dueText, formatDate, formatMonth, monthRange } from '../../lib/dates.js'
 import { useApi, useNames } from '../../lib/queries.js'
 import { useMoney } from '../../lib/session.jsx'
+import { categoryColour } from '../../lib/tones.js'
 import { Greeting } from '../greeting/Greeting.jsx'
 import { useEntry } from '../transactions/EntryProvider.jsx'
 import { TransactionList } from '../transactions/TransactionList.jsx'
 import { CategoryDonut, colourSlices, share } from './CategoryDonut.jsx'
+import { MoneyFlow } from './MoneyFlow.jsx'
 import { QuickAction } from './QuickAction.jsx'
 import { PaydayPanel } from './PaydayPanel.jsx'
 import { SpendingChart } from './SpendingChart.jsx'
@@ -22,12 +24,14 @@ import { WeekChart } from './WeekChart.jsx'
 const more = (to, label) => <Link to={to} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-brand hover:underline">{label}<ArrowRight className="size-4" aria-hidden="true" /></Link>
 
 function Upcoming({ position }) {
+  const names = useNames()
   const items = position.obligations.slice(0, 4)
   return (
     <Section title="What needs paying next" aside={more('/bills', 'All bills')}>
       {items.length === 0 ? <Empty icon={CircleCheck} title="Nothing is due" action={more('/bills', 'Add a commitment')}>Add rent, subscriptions or an EMI to have them set aside before payday.</Empty> : (
         <ul className="divide-y">{items.map(o => (
-          <li key={o.id} className="flex items-center gap-4 py-3">
+          <li key={o.id} className="flex items-center gap-3 py-3">
+            <Glyph name={names.category(o.categoryId)?.icon} type={o.kind === 'statement' ? 'repayment' : undefined} colour={o.kind === 'statement' ? 'var(--move)' : categoryColour(o.categoryId, names.categories)} />
             <div className="min-w-0 flex-1">
               <p className="truncate font-semibold">{o.name}{o.kind === 'statement' && <span className="font-normal text-muted"> statement</span>}</p>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">{formatDate(o.dueDate)}{o.overdue ? <Badge tone="bad" icon={CircleAlert}>{dueText(o.dueDate, position.today)}</Badge> : <span>{dueText(o.dueDate, position.today)}</span>}{o.viaCard && <span>Charged to card</span>}</p>
@@ -58,7 +62,7 @@ function Categories({ data }) {
         <div className="items-center gap-x-10 md:max-xl:flex"><CategoryDonut slices={all} /><ol className="min-w-0 flex-1 py-1.5">{rows.map(c => (
           <li key={c.categoryId}>
             <Link to={`/transactions?types=expense,refund&categoryId=${c.categoryId}&from=${from}&to=${to}`} className="row-hover -mx-2 block rounded-card px-2 py-2">
-              <span className="flex items-center gap-2.5"><CategoryIcon name={c.icon} className="size-[18px] text-brand" /><span className="min-w-0 flex-1 truncate font-semibold">{c.name} <span className="font-normal text-muted">{share(c.currentPaise, total)}</span></span><Change now={c.currentPaise} before={c.previousPaise} /><Money paise={c.currentPaise} className="min-w-[72px] text-right font-semibold" /></span>
+              <span className="flex items-center gap-2.5"><Glyph name={c.icon} colour={c.colour === 'var(--line-strong)' ? 'var(--muted)' : c.colour} className="size-8" /><span className="min-w-0 flex-1 truncate font-semibold">{c.name} <span className="font-normal text-muted">{share(c.currentPaise, total)}</span></span><Change now={c.currentPaise} before={c.previousPaise} /><Money paise={c.currentPaise} className="min-w-[72px] text-right font-semibold" /></span>
               <span className="mt-1.5 block h-1 rounded-full bg-sunken" aria-hidden="true"><span className="grow block h-full rounded-full transition-[width] duration-500" style={{ width: `${c.currentPaise / top * 100}%`, background: c.colour }} /></span>
             </Link>
           </li>
@@ -107,6 +111,7 @@ export function OverviewPage() {
       <Loaded query={query} skeleton={skeleton}>{data => (
         <div className={`stagger transition-opacity duration-200 ${query.isPlaceholderData ? 'opacity-60' : ''}`}>
           <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"><PaydayPanel position={data.position} live={data.period.live} /><Upcoming position={data.position} /></div>
+          <MoneyFlow month={data.month} live={data.period.live} totals={data.monthTotals} />
           <BudgetAlerts data={data} />
           {data.owedPaise > 0 && <p className="mt-8 flex flex-wrap items-center justify-between gap-x-4 border-y py-2.5"><span>People owe you <Money paise={data.owedPaise} className="font-semibold" /></span>{more('/owed', 'See who')}</p>}
           <Week data={data} />
@@ -118,7 +123,7 @@ export function OverviewPage() {
               <Categories data={data} />
             </div>
             <Section className="mt-10" title={data.period.live ? 'Recent activity' : `Activity in ${formatMonth(data.month)}`} aside={more(`/transactions${toQuery(monthRange(data.month))}`, 'All transactions')}>
-              {data.recent.length ? <TransactionList items={data.recent} /> : <p className="py-6 text-muted">Nothing was logged in {formatMonth(data.month)}.</p>}
+              {data.recent.length ? <TransactionList items={data.recent} after={data.recent.length === 8} /> : <p className="py-6 text-muted">Nothing was logged in {formatMonth(data.month)}.</p>}
             </Section>
           </>}
         </div>

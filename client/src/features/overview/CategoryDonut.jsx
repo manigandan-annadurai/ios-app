@@ -1,14 +1,14 @@
 import { useState } from 'react'
 import { useMoney } from '../../lib/session.jsx'
+import { SLOTS, slotOf } from '../../lib/tones.js'
 
-const SLOTS = 5
 const OTHER = 'var(--line-strong)'
 // A category keeps its colour while its place in the full list is free, so colours do not follow the ranking.
 export function colourSlices(rows, all) {
   const taken = new Set()
   return rows.map((row, i) => {
     if (i >= SLOTS) return { ...row, colour: OTHER }
-    let slot = Math.max(0, all.findIndex(c => c.id === row.categoryId)) % SLOTS
+    let slot = slotOf(row.categoryId, all)
     while (taken.has(slot)) slot = (slot + 1) % SLOTS
     taken.add(slot)
     return { ...row, colour: `var(--chart-${slot + 1})` }

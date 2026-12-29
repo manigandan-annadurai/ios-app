@@ -1,11 +1,11 @@
 import { keepPreviousData } from '@tanstack/react-query'
-import { Copy, PieChart, Plus, Trash2, TriangleAlert } from 'lucide-react'
+import { CircleCheck, Copy, PieChart, Plus, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { z } from 'zod'
 import { Button } from '../../components/Button.jsx'
-import { CategoryIcon } from '../../components/CategoryIcon.jsx'
 import { FormError, MoneyField, SelectField } from '../../components/Field.jsx'
+import { Glyph } from '../../components/Glyph.jsx'
 import { Money } from '../../components/Money.jsx'
 import { Page, Section, useMonth } from '../../components/Page.jsx'
 import { Sheet } from '../../components/Sheet.jsx'
@@ -16,6 +16,7 @@ import { formatMonth, monthRange } from '../../lib/dates.js'
 import { useApiForm, useSave } from '../../lib/form.js'
 import { rupees, toInput } from '../../lib/money.js'
 import { useApi, useNames } from '../../lib/queries.js'
+import { categoryColour } from '../../lib/tones.js'
 
 const schema = z.object({ categoryId: z.string().min(1, 'Choose a category.'), limitPaise: rupees() })
 function BudgetForm({ month, budget, categoryId, taken, onClose }) {
@@ -40,7 +41,7 @@ function BudgetForm({ month, budget, categoryId, taken, onClose }) {
     </Sheet>
   )
 }
-const STATUS = { ok: { tone: 'good' }, near: { tone: 'warn', text: 'Near limit' }, reached: { tone: 'bad', text: 'Limit reached' }, over: { tone: 'bad', text: 'Over budget' } }
+const STATUS = { ok: { tone: 'good', text: 'On track' }, near: { tone: 'warn', text: 'Near limit' }, reached: { tone: 'bad', text: 'Limit reached' }, over: { tone: 'bad', text: 'Over budget' } }
 export function BudgetsPage() {
   const month = useMonth(1)
   const toast = useToast()
@@ -68,8 +69,8 @@ export function BudgetsPage() {
                   const { tone, text } = STATUS[b.status]
                   return (
                     <li key={b.id} className="grid grid-cols-[1fr_auto] items-center gap-x-6 gap-y-2.5 py-5 md:grid-cols-[minmax(0,3fr)_minmax(0,5fr)_132px_auto]">
-                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><CategoryIcon name={c?.icon} className="size-5 text-brand" /><Link to={rowsFor(b.categoryId)} className="truncate font-semibold hover:underline">{c?.name}</Link>{text && <Badge tone={tone} icon={TriangleAlert}>{text}</Badge>}</div>
-                      <div className="order-2 md:order-none"><Progress value={b.spentPaise} max={b.limitPaise} label={`${c?.name} budget used`} tone={tone} mark={80} /><p className="mt-1.5 text-sm text-muted"><Money paise={b.spentPaise} /> of <Money paise={b.limitPaise} />, {Math.floor(b.spentPaise / b.limitPaise * 100)}%</p></div>
+                      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1"><Glyph name={c?.icon} colour={categoryColour(b.categoryId, names.categories)} /><Link to={rowsFor(b.categoryId)} className="truncate font-semibold hover:underline">{c?.name}</Link><Badge tone={tone} icon={tone === 'good' ? CircleCheck : TriangleAlert}>{text}</Badge></div>
+                      <div className="order-2 md:order-none"><Progress value={b.spentPaise} max={b.limitPaise} label={`${c?.name} budget used`} colour={categoryColour(b.categoryId, names.categories)} mark={80} /><p className="mt-1.5 text-sm text-muted"><Money paise={b.spentPaise} /> of <Money paise={b.limitPaise} />, {Math.floor(b.spentPaise / b.limitPaise * 100)}%</p></div>
                       <p className="order-1 text-right md:order-none"><Money paise={b.overPaise || b.remainingPaise} className={`font-semibold ${b.overPaise ? 'text-danger' : ''}`} /><span className="block text-sm text-muted">{b.overPaise ? 'over' : 'left'}</span></p>
                       <Button look="quiet" size="sm" className="order-3 justify-self-end md:order-none" aria-label={`Edit ${c?.name} budget`} onClick={() => setEditing({ budget: b })}>Edit</Button>
                     </li>
@@ -81,7 +82,7 @@ export function BudgetsPage() {
             {data.unbudgeted.length > 0 && (
               <Section title="Spending without a budget" className="mt-10"><ul className="divide-y">{data.unbudgeted.map(u => {
                 const c = names.category(u.categoryId)
-                return <li key={u.categoryId} className="flex items-center gap-3 py-2.5"><CategoryIcon name={c?.icon} className="size-5 text-brand" /><Link to={rowsFor(u.categoryId)} className="min-w-0 flex-1 truncate font-medium hover:underline">{c?.name}</Link><Money paise={u.netPaise} className="font-semibold" />{c && !c.archived && <Button look="quiet" size="sm" aria-label={`Set a budget for ${c.name}`} onClick={() => setEditing({ categoryId: u.categoryId })}>Set limit</Button>}</li>
+                return <li key={u.categoryId} className="flex items-center gap-3 py-2.5"><Glyph name={c?.icon} colour={categoryColour(u.categoryId, names.categories)} /><Link to={rowsFor(u.categoryId)} className="min-w-0 flex-1 truncate font-medium hover:underline">{c?.name}</Link><Money paise={u.netPaise} className="font-semibold" />{c && !c.archived && <Button look="quiet" size="sm" aria-label={`Set a budget for ${c.name}`} onClick={() => setEditing({ categoryId: u.categoryId })}>Set limit</Button>}</li>
               })}</ul></Section>
             )}
             {editing && <BudgetForm month={month.month} {...editing} taken={data.items.map(b => b.categoryId)} onClose={() => setEditing(null)} />}

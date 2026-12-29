@@ -6,7 +6,7 @@ import { FormError, MoneyField, SelectField, TextField } from '../../components/
 import { Money } from '../../components/Money.jsx'
 import { Page } from '../../components/Page.jsx'
 import { ConfirmDialog, Sheet } from '../../components/Sheet.jsx'
-import { Badge, Empty, Loaded, Progress } from '../../components/Status.jsx'
+import { Badge, Empty, Loaded } from '../../components/Status.jsx'
 import { useToast } from '../../components/Toast.jsx'
 import { api } from '../../lib/api.js'
 import { formatFullDate } from '../../lib/dates.js'
@@ -14,6 +14,8 @@ import { useApiForm, useSave } from '../../lib/form.js'
 import { rupees, toInput } from '../../lib/money.js'
 import { useApi, useNames } from '../../lib/queries.js'
 import { useMoney, useToday } from '../../lib/session.jsx'
+import { SLOTS } from '../../lib/tones.js'
+import { GoalRing } from './GoalRing.jsx'
 
 const goalSchema = z.object({ name: z.string().trim().min(1, 'Enter a name.').max(60), targetPaise: rupees(), targetDate: z.string().transform(v => v || null), note: z.string().max(300) })
 function GoalForm({ goal, onClose }) {
@@ -44,7 +46,13 @@ function EntryForm({ goal, kind, onClose }) {
     : goal.holdings.map(h => ({ value: h.accountId, label: `${names.account(h.accountId)?.name}, ${money(h.amountPaise)} held` }))
   const form = useApiForm({
     schema: entrySchema, defaultValues: { amountPaise: '', accountId: goal.holdings[0]?.accountId ?? choices[0]?.value ?? '', date: today, note: '' },
-    save: (input, key) => api.post(`/goals/${goal.id}/entries`, { ...input, kind }, key), onDone: () => { toast(adding ? 'Money reserved' : 'Money released'); onClose() }
+    save: (input, key) => api.post(`/goals/${goal.id}/entries`, { ...input, kind }, key),
+    onDone: (_, input) => {
+      const reached = adding && goal.savedPaise < goal.targetPaise && goal.savedPaise + input.amountPaise >= goal.targetPaise
+      if (reached) toast(`Money reserved. ${goal.name} is complete.`, 'ok', { tone: 'in', title: `${goal.name} is complete`, amountPaise: goal.targetPaise, burst: true })
+      else toast(adding ? 'Money reserved' : 'Money released')
+      onClose()
+    }
   })
   return (
     <Sheet title={adding ? `Reserve for ${goal.name}` : `Withdraw from ${goal.name}`} onClose={onClose} onSubmit={form.submit} dirty={form.dirty} initialFocus="[name=amountPaise]" footer={<Button type="submit" className="flex-1" pending={form.pending}>{adding ? 'Reserve money' : 'Withdraw'}</Button>}>
@@ -75,15 +83,17 @@ export function GoalsPage() {
       ) : <>
         <p className="text-sm text-muted">Reserved across all goals</p>
         <p className="text-[36px] leading-tight font-bold tracking-tight"><Money paise={goals.reduce((n, g) => n + g.savedPaise, 0)} /></p>
-        <ul className="stagger mt-6 divide-y border-t">{goals.map(g => (
+        <ul className="stagger mt-6 divide-y border-t">{goals.map((g, i) => (
           <li key={g.id} className="grid gap-x-10 gap-y-5 py-7 lg:grid-cols-[minmax(0,1fr)_auto]">
-            <div className="min-w-0">
+            <div className="flex min-w-0 gap-4 sm:gap-6">
+              <GoalRing value={g.savedPaise} max={g.targetPaise} label={`${g.name} progress`} colour={g.savedPaise >= g.targetPaise ? 'var(--in)' : `var(--chart-${(i + 2) % SLOTS + 1})`} />
+              <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><h2 className="text-lg font-bold tracking-tight">{g.name}</h2><p><Money paise={g.savedPaise} className="text-lg font-bold" /> <span className="text-muted">of <Money paise={g.targetPaise} /></span></p></div>
-              <div className="mt-3"><Progress value={g.savedPaise} max={g.targetPaise} label={`${g.name} progress`} /></div>
-              <p className="mt-3">{Math.floor(Math.min(1, g.savedPaise / g.targetPaise) * 100)}% saved. <Plan goal={g} /></p>
+              <p className="mt-2">{Math.floor(Math.min(1, g.savedPaise / g.targetPaise) * 100)}% saved. <Plan goal={g} /></p>
               {g.holdings.length > 0 && <p className="mt-1 text-muted">Held in {g.holdings.map((h, i) => <span key={h.accountId}>{i > 0 && ', '}{names.account(h.accountId)?.name} (<Money paise={h.amountPaise} />)</span>)}.</p>}
               {g.note && <p className="mt-1 text-muted">{g.note}</p>}
               {g.entries.length > 0 && <details className="mt-3"><summary className="inline-flex min-h-9 items-center text-sm font-semibold text-brand">History ({g.entries.length})</summary><ul className="mt-1 divide-y border-t">{g.entries.map(e => <li key={e.id} className="flex justify-between gap-4 py-2.5"><span>{e.kind === 'contribution' ? 'Reserved' : 'Withdrawn'}<span className="block text-sm text-muted">{formatFullDate(e.date)}, {names.account(e.accountId)?.name}{e.note && `, ${e.note}`}</span></span><Money paise={e.kind === 'contribution' ? e.amountPaise : -e.amountPaise} plus className="font-semibold" /></li>)}</ul></details>}
+              </div>
             </div>
             <div className="flex flex-wrap items-start gap-2"><Button look="secondary" aria-label={`Reserve money for ${g.name}`} onClick={() => setSheet({ goal: g, kind: 'contribution' })}>Reserve</Button><Button look="secondary" aria-label={`Withdraw from ${g.name}`} disabled={!g.savedPaise} onClick={() => setSheet({ goal: g, kind: 'withdrawal' })}>Withdraw</Button><Button look="quiet" icon={Pencil} aria-label={`Edit ${g.name}`} onClick={() => setSheet({ form: true, goal: g })}>Edit</Button></div>
           </li>

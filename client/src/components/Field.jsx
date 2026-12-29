@@ -72,7 +72,7 @@ export function Segmented({ legend, name, value, onChange, options }) {
       <legend className="sr-only">{legend}</legend>
       <div className="flex rounded-card bg-sunken p-1">
         {options.map(o => (
-          <label key={o.value} className="relative flex min-h-9 flex-1 cursor-pointer whitespace-nowrap items-center justify-center rounded-[10px] px-2 text-center text-[13px] font-semibold text-muted transition-colors hover:text-ink has-checked:bg-surface has-checked:text-ink has-focus-visible:outline-2 has-focus-visible:outline-brand sm:text-sm">
+          <label key={o.value} className="relative flex min-h-9 flex-1 cursor-pointer whitespace-nowrap items-center justify-center rounded-[10px] px-2 text-center text-[13px] font-semibold text-muted transition-colors duration-300 hover:text-ink has-checked:bg-surface has-checked:text-ink has-checked:shadow-sm in-data-tone:has-checked:text-tone has-focus-visible:outline-2 has-focus-visible:outline-brand sm:text-sm">
             <input type="radio" name={name} value={o.value} checked={value === o.value} onChange={() => onChange(o.value)} className="sr-only" />{o.label}
           </label>
         ))}

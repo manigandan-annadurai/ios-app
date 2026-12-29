@@ -84,6 +84,8 @@ The app cannot confirm a payment, and Google Pay may refuse some codes opened th
 
 **Your name:** setup asks what to call you, and Overview greets you by it. It is stored in the `profile` table on the phone and can be changed in Settings. The web app uses the name from sign-up.
 
+**Colours:** money in is green, spending is coral and moves between your own accounts are blue. A sign, arrow or word always says the same. Each spending category keeps one of five colours for its icon. The colours are set at the top of `client/src/styles/index.css` and chosen in `client/src/lib/tones.js`.
+
 **Lock, reminders and widget**
 
 - Settings > App lock asks for Face ID, Touch ID or the iPhone passcode each time you open or return to the app. It covers the screen. It does not encrypt the data.
@@ -109,7 +111,7 @@ npm run test:e2e:ios
 
 - `npm test` runs the server tests, which need MongoDB and use throwaway databases, and the iOS ledger tests. One finance suite runs against both MongoDB and SQLite.
 - `npm run test:e2e` drives the web app in the installed Chrome using the `ledgerly_e2e` database. Set `E2E_PROD=1` after `npm run build` to test the production build.
-- `npm run test:e2e:ios` drives the built iOS app at phone and tablet sizes in Chrome. It does not test the native SQLite plugin, Face ID, notifications, the widget or Safari's engine. The GitHub build checks some of these on a simulated iPhone.
+- `npm run test:e2e:ios` drives the built iOS app at phone and tablet sizes in Chrome. It does not test the native SQLite plugin, Face ID, notifications, the widget or Safari's engine. The GitHub build checks some of these on a simulated iPhone. It also measures the date boxes in Safari with `mobile/scripts/datecheck.mjs`.
 - Set `PW_CHANNEL=msedge` to use Edge.
 
 ## Renaming

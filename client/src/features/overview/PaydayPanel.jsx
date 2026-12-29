@@ -19,7 +19,7 @@ function Allocation({ p }) {
   const { money } = useMoney()
   const bills = p.commitmentsPaise + p.statementsPaise
   if (p.availablePaise < 0 || p.liquidPaise <= 0) return null
-  const parts = [['Free', p.availablePaise, 'bg-mint'], ['Bills', bills, 'bg-[#6fae90]'], ['Goals', p.reservedPaise, 'bg-[#3b7563]']].filter(([, v]) => v > 0)
+  const parts = [['Free', p.availablePaise, 'bg-mint'], ['Bills', bills, 'bg-[#ffb39f]'], ['Goals', p.reservedPaise, 'bg-[#9cc3ff]']].filter(([, v]) => v > 0)
   return (
     <div className="mt-7">
       <div className="grow flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">{parts.map(([label, v, tone]) => <span key={label} className={`min-w-1.5 transition-[flex-grow] duration-500 ${tone}`} style={{ flexGrow: v / p.liquidPaise, flexBasis: 0 }} />)}</div>
@@ -35,7 +35,7 @@ export function PaydayPanel({ position: p, live }) {
   const short = ready && p.availablePaise < 0
   const days = ready ? daysBetween(p.today, p.payday) : 0
   return (
-    <section aria-labelledby={`${id}-title`} className="on-panel self-start rounded-card bg-panel p-5 text-[#F6F7F3] md:p-7">
+    <section aria-labelledby={`${id}-title`} className="on-panel self-start rounded-card bg-linear-135 from-panel to-[#17695a] p-5 text-[#F6F7F3] md:p-7">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={`${id}-title`} className="font-semibold">{!ready ? 'Cash balance' : short ? 'Short before payday' : 'Available until payday'}</h2>
         {!live && <span className="rounded-full border border-mint/50 px-2.5 py-0.5 text-[13px] font-semibold text-mint">Live, as of today</span>}

@@ -14,6 +14,7 @@ import { parseRupees, rupees, toInput } from '../../lib/money.js'
 import { useAccounts, useApi, useCategories } from '../../lib/queries.js'
 import { shopKey } from '../../lib/shops.js'
 import { useMoney, useToday } from '../../lib/session.jsx'
+import { toneOf } from '../../lib/tones.js'
 import { AmountField } from './AmountField.jsx'
 import { CategoryField } from './CategoryField.jsx'
 import { SplitFields } from './SplitFields.jsx'
@@ -68,12 +69,13 @@ function EntryForm({ transaction, preset = {}, open, onClose, onSaved, accounts,
   const form = useApiForm({
     schema, defaultValues: Object.fromEntries(fields.map(f => [f, initial[f] ?? ''])),
     save: (input, key) => transaction ? api.put(`/transactions/${transaction.id}`, { ...input, version: transaction.version }) : api.post('/transactions', input, key),
-    onDone: t => { markSaved(t.id); onSaved(transaction ? 'Transaction updated' : t.type === 'payback' ? `${money(t.amountPaise)} back from ${t.merchant} saved` : `${TYPES[t.type]} of ${money(t.amountPaise)} saved`) }
+    onDone: t => { markSaved(t.id); onSaved(transaction ? 'Transaction updated' : t.type === 'payback' ? `${money(t.amountPaise)} back from ${t.merchant} saved` : `${TYPES[t.type]} of ${money(t.amountPaise)} saved`, transaction ? undefined : { tone: toneOf(t.type), title: `${TYPES[t.type]} saved`, amountPaise: t.amountPaise }) }
   })
   const remove = useSave({ save: () => api.delete(`/transactions/${transaction.id}`), onDone: () => onSaved('Transaction deleted') })
   const [type, amount, categoryId, refundOfId, accountId, toAccountId] = useWatch({ control: form.control, name: ['type', 'amountPaise', 'categoryId', 'refundOfId', 'accountId', 'toAccountId'] })
   const payback = type === 'payback'
   const moves = type === 'transfer' || type === 'repayment'
+  const tone = toneOf(type)
   const kind = type === 'income' ? 'income' : 'expense'
   const fitting = categories.filter(c => c.kind === kind && (!c.archived || c.id === transaction?.categoryId))
 
@@ -118,11 +120,11 @@ function EntryForm({ transaction, preset = {}, open, onClose, onSaved, accounts,
       <Sheet title={transaction ? 'Edit transaction' : 'Add transaction'} onClose={onClose} onSubmit={form.submit} dirty={form.dirty} initialFocus="[name=amountPaise]"
         footer={<>
           {transaction && <Button look="danger" icon={Trash2} onClick={() => setConfirming(true)}>Delete</Button>}
-          <Button type="submit" className="flex-1" pending={form.pending}>{transaction ? 'Save changes' : `Save ${TYPES[type].toLowerCase()}`}</Button>
+          <Button type="submit" look="tone" data-tone={tone} className="flex-1" pending={form.pending}>{transaction ? 'Save changes' : `Save ${TYPES[type].toLowerCase()}`}</Button>
         </>}>
-        <div className="space-y-5">
+        <div className="space-y-5" data-tone={tone}>
           {payback ? <p className="font-semibold">{initial.merchant} paid you back</p> : <Segmented legend="Transaction type" name={typeName} value={type} onChange={changeType} options={typeOptions} />}
-          <AmountField form={form} id="entry-amount" keypad={keypad} onFocus={() => setKeypad(true)} />
+          <AmountField form={form} id="entry-amount" tone={tone} keypad={keypad} onFocus={() => setKeypad(true)} />
           <FormError form={form} />
           {transaction?.occurrenceId && <p className="flex items-start gap-2 text-sm text-muted"><Link2 className="mt-0.5 size-4 shrink-0" aria-hidden="true" />This pays a scheduled bill. You can unlink it from Bills & debt.</p>}
           {type === 'refund' && (

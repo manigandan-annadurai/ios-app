@@ -6,6 +6,7 @@
   --canvas: #f6f7f3; --surface: #fdfdfb; --sunken: #ebeee7; --line: #dbe0d8; --line-strong: #87958d;
   --ink: #152c29; --muted: #53655f; --brand: #10483d; --on-brand: #f6f7f3; --brand-soft: #dff3e6;
   --danger: #ad382b; --danger-soft: #f8e6e1; --warn: #7b5410; --warn-soft: #f5ecd6;
+  --in: #12794a; --in-soft: #dcf3e5; --out: #c63c28; --out-soft: #fde6e0; --move: #2c62b5; --move-soft: #e2ecfa; --on-tone: #ffffff;
   --chart-1: #1f8a6b; --chart-2: #c8741a; --chart-3: #4a78c9; --chart-4: #b14a78; --chart-5: #9a7a00;
   --float: 0 24px 64px -16px rgb(21 44 41 / 0.32);
 }
@@ -14,9 +15,15 @@
   --canvas: #0d1816; --surface: #132320; --sunken: #1a2e2a; --line: #263d38; --line-strong: #6d857d;
   --ink: #e7efea; --muted: #a0b4ac; --brand: #c5f4d8; --on-brand: #0d2a24; --brand-soft: #1b3f36;
   --danger: #f39a8c; --danger-soft: #3d211d; --warn: #e6c27a; --warn-soft: #37301c;
+  --in: #74dba2; --in-soft: #173d2b; --out: #ff9c88; --out-soft: #45251e; --move: #92b9f6; --move-soft: #1c3152; --on-tone: #0d1816;
   --chart-1: #2fa07f; --chart-2: #c97a2c; --chart-3: #5f8fd6; --chart-4: #c2608c; --chart-5: #a8902a;
   --float: 0 24px 64px -16px rgb(0 0 0 / 0.7);
 }
+
+/* Money in, money out, and money moved between your own accounts. A sign, arrow or word always says the same. */
+[data-tone='in'] { --tone: var(--in); --tone-soft: var(--in-soft); }
+[data-tone='out'] { --tone: var(--out); --tone-soft: var(--out-soft); }
+[data-tone='move'] { --tone: var(--move); --tone-soft: var(--move-soft); }
 
 @theme inline {
   --font-sans: 'Manrope Variable', system-ui, sans-serif;
@@ -26,6 +33,8 @@
   --color-brand: var(--brand); --color-on-brand: var(--on-brand); --color-brand-soft: var(--brand-soft);
   --color-danger: var(--danger); --color-danger-soft: var(--danger-soft);
   --color-warn: var(--warn); --color-warn-soft: var(--warn-soft);
+  --color-in: var(--in); --color-in-soft: var(--in-soft); --color-out: var(--out); --color-move: var(--move);
+  --color-tone: var(--tone); --color-tone-soft: var(--tone-soft); --color-on-tone: var(--on-tone);
   --color-panel: #10483d; --color-mint: #c5f4d8;
   --radius-card: 14px;
   --shadow-float: var(--float);
@@ -48,8 +57,17 @@
   }
   .control[aria-invalid='true'] { @apply border-danger; }
   select.control { @apply appearance-none truncate bg-no-repeat pr-9; background-position: right 12px center; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%237c8d85' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E"); }
+  /* iPhone draws date boxes in its own style, which ignores the width and height given to them. */
+  input[type='date'].control { @apply block appearance-none text-left; }
+  input[type='date'].control::-webkit-date-and-time-value { margin: 0; min-height: 1.5em; text-align: left; }
+  @supports (-webkit-touch-callout: none) {
+    input[type='date'].control { @apply bg-no-repeat pr-10; background-position: right 12px center; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 24 24' fill='none' stroke='%237c8d85' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 2v4M16 2v4M3 10h18'/%3E%3Crect width='18' height='18' x='3' y='4' rx='2'/%3E%3C/svg%3E"); }
+  }
+  .glyph { color: var(--glyph); background: color-mix(in srgb, var(--glyph) 15%, var(--surface)); }
   .chip { @apply relative inline-flex min-h-10 items-center gap-2 rounded-full border border-line-strong/50 bg-surface px-3.5 text-sm font-medium transition-colors hover:border-line-strong; }
   .chip[aria-pressed='true'], .chip:has(input:checked) { @apply border-brand bg-brand text-on-brand; }
+  [data-tone] .chip:has(input:checked) { @apply border-tone bg-tone text-on-tone; }
+  .chip:has(input:checked) .tint { color: inherit !important; }
   .link { @apply font-semibold text-brand underline decoration-brand/30 underline-offset-4 transition-colors hover:decoration-brand; }
   .row-hover { @apply transition-colors hover:bg-sunken/60; }
 }
@@ -79,7 +97,10 @@ dialog::backdrop { background: rgb(9 24 21 / 0.48); }
 @keyframes step-back { from { opacity: 0; transform: translateX(-32px); } }
 @keyframes pop { from { transform: scale(0.4); } 60% { transform: scale(1.15); } }
 @keyframes sun-up { from { opacity: 0; transform: translateY(24px) rotate(-30deg); } }
-@keyframes just-saved { from { background-color: var(--brand-soft); } }
+@keyframes just-saved { from { background-color: var(--tone-soft, var(--brand-soft)); } }
+@keyframes moment-in { from { opacity: 0; transform: scale(0.85); } }
+@keyframes ripple { from { opacity: 0.6; transform: scale(0.7); } to { opacity: 0; transform: scale(1.9); } }
+@keyframes burst { from { opacity: 1; transform: rotate(var(--turn)) translateY(-30px); } 60% { opacity: 1; } to { opacity: 0; transform: rotate(var(--turn)) translateY(-104px) scale(0.5); } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
 .grow { transform-origin: left; animation: grow 500ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
@@ -91,8 +112,12 @@ dialog::backdrop { background: rgb(9 24 21 / 0.48); }
 /* Parts of a page arrive one after another the first time they are shown. */
 .stagger > * { animation: enter 380ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .stagger > :nth-child(2) { animation-delay: 60ms; } .stagger > :nth-child(3) { animation-delay: 120ms; } .stagger > :nth-child(4) { animation-delay: 180ms; } .stagger > :nth-child(n + 5) { animation-delay: 240ms; }
-.just-saved { border-radius: 14px; animation: just-saved 1400ms ease-in 250ms backwards; }
+.just-saved { border-radius: 14px; animation: just-saved 1200ms ease-in 1300ms backwards; }
 .toast { animation: toast-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1), toast-out 200ms ease-in var(--stay) forwards; }
+.moment { animation: moment-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1), toast-out 200ms ease-in var(--stay) forwards; }
+.ripple { animation: ripple 900ms ease-out 120ms both; } .ripple + .ripple { animation-delay: 300ms; }
+.burst { animation: burst 1000ms ease-out 120ms both; }
+.goal-ring { animation: sweep 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .chart-line .recharts-line { animation: draw 700ms ease-out backwards; }
 .chart-donut circle { animation: sweep 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .chart-bars .recharts-bar-rectangle path { transform-box: fill-box; transform-origin: bottom; animation: rise 450ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }

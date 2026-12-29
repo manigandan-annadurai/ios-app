@@ -1,16 +1,16 @@
 import { CloudOff, RotateCcw } from 'lucide-react'
 import { Button } from './Button.jsx'
 
-const TONES = { neutral: 'bg-sunken text-muted', good: 'bg-brand-soft text-brand', warn: 'bg-warn-soft text-warn', bad: 'bg-danger-soft text-danger' }
+const TONES = { neutral: 'bg-sunken text-muted', good: 'bg-in-soft text-in', warn: 'bg-warn-soft text-warn', bad: 'bg-danger-soft text-danger' }
 export const Badge = ({ tone = 'neutral', icon: Icon, children }) => (
   <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[13px] font-semibold whitespace-nowrap ${TONES[tone]}`}>{Icon && <Icon className="size-3.5" aria-hidden="true" />}{children}</span>
 )
-export function Progress({ value, max, label, tone = 'good', mark }) {
+export function Progress({ value, max, label, tone = 'good', mark, colour }) {
   const percent = max > 0 ? Math.min(100, Math.max(0, value / max * 100)) : 0
   const fill = { good: 'bg-brand', warn: 'bg-warn', bad: 'bg-danger' }[tone]
   return (
     <div role="progressbar" aria-label={label} aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100} className="relative h-2 overflow-hidden rounded-full bg-sunken">
-      <div className={`grow h-full rounded-full transition-[width] duration-500 ${fill}`} style={{ width: `${percent}%` }} />
+      <div className={`grow h-full rounded-full transition-[width] duration-500 ${fill}`} style={{ width: `${percent}%`, background: colour }} />
       {mark && <span className="absolute inset-y-0 w-0.5 bg-surface" style={{ left: `${mark}%` }} />}
     </div>
   )

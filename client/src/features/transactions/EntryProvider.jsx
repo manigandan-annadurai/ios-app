@@ -15,7 +15,7 @@ export function EntryProvider({ children }) {
     <EntryContext value={open}>
       {children}
       <BudgetWatch />
-      {entry && <TransactionSheet key={entry.id} {...entry.options} open={open} onClose={() => setEntry(null)} onSaved={text => { setEntry(null); toast(text) }} />}
+      {entry && <TransactionSheet key={entry.id} {...entry.options} open={open} onClose={() => setEntry(null)} onSaved={(text, moment) => { setEntry(null); toast(text, 'ok', moment) }} />}
     </EntryContext>
   )
 }

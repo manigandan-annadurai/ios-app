@@ -1,12 +1,14 @@
 import { CalendarClock, ChevronRight, CircleAlert, CircleCheck, Plus, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { Button, IconButton } from '../../components/Button.jsx'
+import { Glyph } from '../../components/Glyph.jsx'
 import { Money } from '../../components/Money.jsx'
 import { Page, Section } from '../../components/Page.jsx'
 import { Badge, Empty, Loaded, Progress } from '../../components/Status.jsx'
 import { daysBetween, dueText, formatDate, formatDay } from '../../lib/dates.js'
 import { toInput } from '../../lib/money.js'
 import { useApi, useNames } from '../../lib/queries.js'
+import { categoryColour } from '../../lib/tones.js'
 import { useEntry } from '../transactions/EntryProvider.jsx'
 import { CommitmentForm, CommitmentSheet, EVERY, KINDS } from './CommitmentSheets.jsx'
 import { AdjustSheet, PaySheet } from './PaySheet.jsx'
@@ -38,9 +40,11 @@ export function BillsPage() {
         const stopped = commitments.filter(c => c.stoppedOn)
         const total = rows => rows.filter(o => !o.viaCard).reduce((n, o) => n + o.remainingPaise, 0)
 
+        const icon = (o, statement) => <Glyph name={names.category(o.categoryId)?.icon} type={statement ? 'repayment' : undefined} colour={statement ? 'var(--move)' : categoryColour(o.categoryId, names.categories)} className="size-10" />
         const row = (o, statement) => (
-          <li key={o.id} className="flex flex-wrap items-center gap-x-4 gap-y-3 py-4">
-            <div className="min-w-0 flex-1 basis-40">
+          <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-3 py-4">
+            {icon(o, statement)}
+            <div className="min-w-0 flex-1 basis-28">
               <p className="font-semibold">{o.name}{statement && <span className="font-normal text-muted"> statement</span>}</p>
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">{formatDay(o.dueDate)}{o.dueDate < today ? <Badge tone="bad" icon={CircleAlert}>{dueText(o.dueDate, today)}</Badge> : <span>{dueText(o.dueDate, today)}</span>}{o.instalments && <span>Instalment {o.number} of {o.instalments}</span>}{o.viaCard && <Badge>Counted in card statement</Badge>}</p>
             </div>
@@ -55,9 +59,10 @@ export function BillsPage() {
         const group = (title, rows) => rows.length > 0 && <Section title={title} aside={<Money paise={total(rows)} className="font-bold" />}><ul className="stagger divide-y">{rows.map(o => row(o, o.kind === 'statement'))}</ul></Section>
         const commitmentRow = c => (
           <li key={c.id}><button type="button" onClick={() => setSheet({ view: c.id })} className="row-hover -mx-2 flex w-[calc(100%+16px)] items-center gap-4 rounded-card px-2 py-4 text-left">
+            {icon(c)}
             <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.name}</span><span className="block text-sm text-muted">{KINDS[c.kind]}, {EVERY[c.intervalMonths].toLowerCase()}{c.nextDueDate && `, next ${formatDate(c.nextDueDate)}`}</span>
-              {c.progress && <span className="mt-2 block max-w-xs"><Progress value={c.progress.paid} max={c.progress.total} label={`${c.name} instalments paid`} /><span className="mt-1 block text-sm text-muted">{c.progress.paid} of {c.progress.total} paid, <Money paise={c.progress.remainingPaise} /> left</span></span>}</span>
-            <span className="text-right"><Money paise={c.amountPaise} plus={c.incoming} className={`font-semibold ${c.incoming ? 'text-brand' : ''}`} />{c.overduePaise > 0 && <span className="block text-sm text-danger"><Money paise={c.overduePaise} /> overdue</span>}</span>
+              {c.progress && <span className="mt-2 block max-w-xs"><Progress value={c.progress.paid} max={c.progress.total} label={`${c.name} instalments paid`} colour={categoryColour(c.categoryId, names.categories)} /><span className="mt-1 block text-sm text-muted">{c.progress.paid} of {c.progress.total} paid, <Money paise={c.progress.remainingPaise} /> left</span></span>}</span>
+            <span className="text-right"><Money paise={c.amountPaise} plus={c.incoming} className={`font-semibold ${c.incoming ? 'text-in' : ''}`} />{c.overduePaise > 0 && <span className="block text-sm text-danger"><Money paise={c.overduePaise} /> overdue</span>}</span>
             <ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" />
           </button></li>
         )

@@ -17,6 +17,7 @@ import { Totals, TransactionList } from './TransactionList.jsx'
 
 const KEYS = ['q', 'types', 'categoryId', 'accountId', 'method', 'from', 'to']
 const SPENDING = 'expense,refund'
+const QUICK = [['', 'All'], ['income,refund,payback', 'Money in', 'var(--in)'], ['expense', 'Spent', 'var(--out)'], ['transfer,repayment', 'Moved', 'var(--move)']]
 
 function Filters({ filters, set, names }) {
   const today = useToday()
@@ -30,7 +31,7 @@ function Filters({ filters, set, names }) {
   const date = (key, label, limits) => <label className="block min-w-0"><span className="mb-1.5 block text-sm font-semibold">{label}</span><input type="date" className="control" value={filters[key] ?? ''} {...limits} onChange={e => set({ [key]: e.target.value })} /></label>
   return (
     <div className="space-y-5">
-      {select('types', 'Type', 'All types', [{ value: SPENDING, label: 'Spending (expenses and refunds)' }, ...options(TYPES)])}
+      {select('types', 'Type', 'All types', [{ value: SPENDING, label: 'Spending (expenses and refunds)' }, { value: QUICK[1][0], label: 'Money in' }, { value: QUICK[3][0], label: 'Moved between accounts' }, ...options(TYPES)])}
       {select('categoryId', 'Category', 'All categories', names.categories.map(c => ({ value: c.id, label: c.name })))}
       {select('accountId', 'Account', 'All accounts', accountOptions(names.accounts))}
       {select('method', 'Payment method', 'All methods', options(METHODS))}
@@ -71,7 +72,7 @@ export function TransactionsPage() {
   const range = filters.from && filters.to ? (filters.from === filters.to ? formatFullDate(filters.from) : `${formatFullDate(filters.from)} to ${formatFullDate(filters.to)}`) : filters.from ? `From ${formatFullDate(filters.from)}` : filters.to ? `Until ${formatFullDate(filters.to)}` : null
   const chips = [
     filters.q && [`“${filters.q}”`, { q: '' }],
-    filters.types && [filters.types === SPENDING ? 'Spending' : filters.types.split(',').map(t => TYPES[t]).join(', '), { types: '' }],
+    filters.types && !QUICK.some(([types]) => types === filters.types) && [filters.types === SPENDING ? 'Spending' : filters.types.split(',').map(t => TYPES[t]).join(', '), { types: '' }],
     filters.categoryId && [names.category(filters.categoryId)?.name ?? 'Category', { categoryId: '' }], filters.accountId && [names.account(filters.accountId)?.name ?? 'Account', { accountId: '' }],
     filters.method && [METHODS[filters.method], { method: '' }], range && [range, { from: '', to: '' }]
   ].filter(Boolean)
@@ -89,6 +90,7 @@ export function TransactionsPage() {
         <Button look="secondary" icon={Download} pending={download.isPending} disabled={!query.data?.count} onClick={() => download.mutate()}>Export CSV</Button>
       </div>
       {download.isError && <p role="alert" className="mt-3 text-sm font-medium text-danger">{download.error.message}</p>}
+      <div role="group" aria-label="Show" className="mt-4 flex flex-wrap gap-2">{QUICK.map(([types, label, colour]) => <button key={label} type="button" className="chip max-[389px]:px-2.5" aria-pressed={(filters.types ?? '') === types} onClick={() => set({ types })}>{colour && <span className="size-2.5 rounded-full" style={{ background: colour }} aria-hidden="true" />}{label}</button>)}</div>
       {chips.length > 0 && (
         <ul aria-label="Active filters" className="mt-4 flex flex-wrap items-center gap-2">
           {chips.map(([label, change]) => (
@@ -99,13 +101,13 @@ export function TransactionsPage() {
       )}
       <div className="mt-6">
         <Loaded query={query} skeleton={<LoadingRows rows={8} />}>{data => data.count === 0 ? (
-          chips.length
+          chips.length || filters.types
             ? <Empty icon={SearchX} title="Nothing matches these filters" action={<Button look="secondary" onClick={clear}>Clear filters</Button>}>Remove a filter or widen the dates.</Empty>
             : <Empty icon={ReceiptText} title="No transactions yet" action={<Button onClick={() => openEntry()}>Add your first transaction</Button>}>Log an expense, a salary credit or a transfer and it will appear here.</Empty>
         ) : (
           <div className={query.isPlaceholderData ? 'opacity-60' : ''}>
             <Totals data={data} />
-            <div className="mt-2"><TransactionList items={data.items} showYear /></div>
+            <div className="mt-2"><TransactionList items={data.items} showYear before={page > 1} after={page < data.pages} /></div>
             {data.pages > 1 && (
               <nav aria-label="Pages" className="mt-6 flex items-center justify-end gap-2">
                 <IconButton look="secondary" label="Newer transactions" icon={ChevronLeft} disabled={page <= 1} onClick={e => goTo(e, page - 1)} />

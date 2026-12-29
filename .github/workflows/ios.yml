@@ -108,8 +108,16 @@ jobs:
           xcrun simctl launch "$phone" "$app" -showScanner YES
           sleep 8
           xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/scanner.png" || true
-          # Film a normal start, to see the splash screen and how it opens.
+          # Date boxes look different in Safari's engine, so they are measured there.
           xcrun simctl terminate "$phone" "$app"
+          node "$GITHUB_WORKSPACE/mobile/scripts/datecheck.mjs" 8123 & dates=$!
+          sleep 2
+          xcrun simctl openurl "$phone" 'http://127.0.0.1:8123/'
+          sleep 8
+          xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/dates.png" || true
+          datesok=0; wait $dates || datesok=1
+          # Film a normal start, to see the splash screen and how it opens.
+          xcrun simctl terminate "$phone" "$app" || true
           xcrun simctl io "$phone" recordVideo --codec h264 --force "$RUNNER_TEMP/start.mp4" & film=$!
           sleep 3
           xcrun simctl launch "$phone" "$app"
@@ -151,6 +159,7 @@ jobs:
           xcrun simctl spawn "$phone" log show --last 12m --style compact --predicate 'subsystem == "com.example.ledgerly" OR subsystem CONTAINS "LocalAuthentication" OR process == "coreauthd"' > "$RUNNER_TEMP/lock.txt" || true
           grep 'ledgerly:lock' "$RUNNER_TEMP/lock.txt" || true
           test $result = 0
+          test $datesok = 0 || { echo 'The date boxes do not match the text boxes'; exit 1; }
           xcrun simctl spawn "$phone" launchctl list | grep "$app" > /dev/null || { echo 'The app stopped running'; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always() && inputs.simulator
