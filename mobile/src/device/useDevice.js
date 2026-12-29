@@ -45,9 +45,9 @@ export async function resetDevice() {
   await Ledgerly.reset()
 }
 
-let working = Promise.resolve()
-// One at a time, so an older plan can never land after a newer one.
-const queued = work => { working = working.then(work).catch(err => console.error('Device update failed', err?.message)) }
+// One at a time, so an older plan can never land after a newer one. The widget has its own line, so it never waits for iOS to answer about notifications.
+const line = () => { let working = Promise.resolve(); return work => { working = working.then(work).catch(err => console.error('Device update failed', err?.message)) } }
+const [planned, shownOnWidget] = [line(), line()]
 async function schedule(reminders) {
   if (!native) return
   await LocalNotifications.cancelAll()
@@ -65,9 +65,9 @@ export function DeviceSync() {
   const position = useApi('/overview').data?.position
   useEffect(() => {
     if (!preferences || !bills) return
-    queued(() => schedule(planReminders({ preferences, obligations: bills.obligations, today: bills.today, now: new Date(), hideAmounts: user.hideAmounts, since: user.since })))
+    planned(() => schedule(planReminders({ preferences, obligations: bills.obligations, today: bills.today, now: new Date(), hideAmounts: user.hideAmounts, since: user.since })))
   }, [preferences, bills, user.hideAmounts, user.since])
-  useEffect(() => { if (position) queued(() => Ledgerly.updateWidget(widgetFigures({ position, hideAmounts: user.hideAmounts }))) }, [position, user.hideAmounts])
+  useEffect(() => { if (position) shownOnWidget(() => Ledgerly.updateWidget(widgetFigures({ position, hideAmounts: user.hideAmounts }))) }, [position, user.hideAmounts])
   useEffect(() => {
     // The day may have changed while the app was away.
     const back = Device.addListener('appStateChange', ({ isActive }) => { if (isActive) client.invalidateQueries({ predicate: q => q.queryKey[0] !== 'session' }) })

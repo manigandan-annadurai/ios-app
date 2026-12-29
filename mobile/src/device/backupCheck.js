@@ -1,3 +1,4 @@
+import { LocalNotifications } from '@capacitor/local-notifications'
 // Run only by the GitHub build, on a simulated iPhone with made-up records: launch with -checkBackup YES.
 // Backs up and restores through the iPhone's own SQLite, then leaves the records as they were.
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
@@ -27,8 +28,14 @@ async function check() {
   same(await take(), start, 'The first records did not come back.')
   return `ok, ${full.counts.goals} goals, ${full.counts.receipts} photos, ${start.counts.transactions} transactions, ${start.counts.categories} categories`
 }
+// Only reported. A slow answer here must not hold anything else up.
+async function notifications() {
+  const start = Date.now()
+  const answer = await Promise.race([LocalNotifications.checkPermissions().then(r => r.display, err => err.message), new Promise(r => setTimeout(r, 15_000, 'no answer'))])
+  return `notifications: ${answer} after ${Date.now() - start} ms`
+}
 export async function runBackupCheck() {
-  const data = await check().catch(err => `failed: ${err.message}`)
+  const data = `${await check().catch(err => `failed: ${err.message}`)}, ${await notifications()}`
   console.log('Backup check', data)
   await Filesystem.writeFile({ path: 'backup-check.txt', data, directory: Directory.Cache, encoding: Encoding.UTF8 })
 }
