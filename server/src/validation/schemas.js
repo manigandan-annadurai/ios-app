@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { isDate, isMonth } from '../domain/dates.js'
 import { MAX_AMOUNT } from '../domain/money.js'
+import { isUpiId } from '../domain/upi.js'
 
 const object = shape => z.strictObject(shape)
 const text = (label, max) => z.string(`${label} is required.`).trim().min(1, `${label} is required.`).max(max, `${label} can have up to ${max} characters.`)
@@ -29,11 +30,14 @@ export const settings = object({
 
 const accountShape = {
   name: text('Account name', 60), type: z.enum(['cash', 'savings', 'credit'], 'Choose an account type.'),
-  openingPaise: signed, creditLimitPaise: positive.nullable().default(null)
+  openingPaise: signed, creditLimitPaise: positive.nullable().default(null),
+  // Left out means unchanged, so a form that does not show it cannot clear it.
+  upiId: z.string().trim().max(320, 'That UPI ID is too long.').refine(isUpiId, 'Enter a UPI ID such as name@okbank.').nullable().optional()
 }
 const accountRules = (value, ctx) => {
   if (value.type === 'credit' && !value.creditLimitPaise) ctx.addIssue({ code: 'custom', path: ['creditLimitPaise'], message: 'Enter the credit limit.' })
   if (value.type !== 'credit' && value.creditLimitPaise) ctx.addIssue({ code: 'custom', path: ['creditLimitPaise'], message: 'Only credit cards have a limit.' })
+  if (value.type !== 'savings' && value.upiId) ctx.addIssue({ code: 'custom', path: ['upiId'], message: 'Only bank accounts have a UPI ID.' })
 }
 export const account = object(accountShape).superRefine(accountRules)
 export const accountUpdate = object({ ...accountShape, archived: z.boolean().default(false) }).superRefine(accountRules)

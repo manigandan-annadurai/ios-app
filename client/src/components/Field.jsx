@@ -24,10 +24,10 @@ export const TextField = ({ form, name, type = 'text', placeholder, autoComplete
     {aria => <input {...aria} {...form.register(name)} type={type} placeholder={placeholder} autoComplete={autoComplete} className="control" {...inputProps} />}
   </Field>
 )
-export const SelectField = ({ form, name, options, placeholder, number, disabled, ...rest }) => (
+export const SelectField = ({ form, name, options, placeholder, number, disabled, inputProps, ...rest }) => (
   <Field {...rest} error={form.getFieldState(name, form.formState).error}>
     {aria => (
-      <select {...aria} {...form.register(name, number ? { setValueAs: v => v === '' || v === null ? null : Number(v) } : undefined)} disabled={disabled} className="control">
+      <select {...aria} {...form.register(name, number ? { setValueAs: v => v === '' || v === null ? null : Number(v) } : undefined)} disabled={disabled} className="control" {...inputProps}>
         {placeholder && <option value="">{placeholder}</option>}
         {options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>

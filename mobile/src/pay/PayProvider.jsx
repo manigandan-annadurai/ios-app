@@ -7,33 +7,37 @@ import { useToast } from '@app/components/Toast.jsx'
 import { api } from '@app/lib/api.js'
 import { useSave } from '@app/lib/form.js'
 import { markSaved } from '@app/lib/motion.js'
+import { useNames } from '@app/lib/queries.js'
 import { useMoney } from '@app/lib/session.jsx'
 import { Ledgerly } from '../device/bridge.js'
 import { useDevice } from '../device/useDevice.js'
 import { PaySheet } from './PaySheet.jsx'
+import { TransferSheet } from './TransferSheet.jsx'
 import { readUpiCode } from './upi.js'
 
-const PayContext = createContext(() => {})
-export const useScanToPay = () => useContext(PayContext)
+const PayContext = createContext({})
+export const usePay = () => useContext(PayContext)
 
 // Google Pay on iPhone never says how a payment ended, so the person does. Closing this keeps the question for later.
 function Outcome({ payment, onLater }) {
   const { money } = useMoney()
   const toast = useToast()
+  const names = useNames()
   const { entry, key } = payment
+  const transfer = entry.type === 'transfer'
   const paid = useSave({
     save: async () => { const saved = await api.post('/transactions', entry, key); await Ledgerly.clearPayment(); return saved },
-    onDone: t => { markSaved(t.id); toast(`Expense of ${money(t.amountPaise)} saved`) }
+    onDone: t => { markSaved(t.id); toast(`${transfer ? 'Transfer' : 'Expense'} of ${money(t.amountPaise)} saved`) }
   })
   const unpaid = useSave({ save: () => Ledgerly.clearPayment(), onDone: () => toast('Nothing was saved') })
   const busy = paid.isPending || unpaid.isPending
   return (
     <Sheet modal title="Did it go through?" onClose={onLater}>
-      <p className="text-lg font-bold">{money(entry.amountPaise)} to {entry.merchant}</p>
+      <p className="text-lg font-bold">{money(entry.amountPaise)} {transfer && `from ${names.account(entry.accountId)?.name ?? 'your bank'} `}to {transfer ? names.account(entry.toAccountId)?.name ?? 'your bank' : entry.merchant}</p>
       <p className="mt-1 text-muted">Check in Google Pay first. If it is still processing, close this and answer later.</p>
       <ErrorText>{(paid.error ?? unpaid.error)?.message}</ErrorText>
       <div className="mt-5 grid gap-2.5">
-        <Button onClick={() => paid.mutate()} pending={paid.isPending} disabled={busy}>Yes, save the expense</Button>
+        <Button onClick={() => paid.mutate()} pending={paid.isPending} disabled={busy}>Yes, save the {transfer ? 'transfer' : 'expense'}</Button>
         <Button look="secondary" onClick={() => unpaid.mutate()} pending={unpaid.isPending} disabled={busy}>No, it was not paid</Button>
       </div>
     </Sheet>
@@ -55,9 +59,10 @@ export function PayProvider({ children }) {
       setStep(text ? readUpiCode(text) : null)
     } catch (err) { setStep({ problem: err.message }) }
   }
+  const transfer = () => { setLater(false); if (!payment) setStep({ transfer: true }) }
   const close = () => setStep(null)
   return (
-    <PayContext value={scan}>
+    <PayContext value={{ scan, transfer }}>
       {children}
       {step?.problem && (
         <Sheet modal title="Scan & Pay" onClose={close}>
@@ -65,6 +70,7 @@ export function PayProvider({ children }) {
           <div className="mt-6 flex gap-3"><Button look="secondary" className="flex-1" onClick={close}>Close</Button><Button className="flex-1" onClick={() => { close(); scan() }}>Scan again</Button></div>
         </Sheet>
       )}
+      {step?.transfer && <TransferSheet onClose={close} />}
       {step?.payee && <PaySheet payee={step.payee} onClose={close} />}
       {payment && !later && !step && <Outcome key={payment.key} payment={payment} onLater={() => setLater(true)} />}
     </PayContext>

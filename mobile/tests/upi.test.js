@@ -1,7 +1,7 @@
 import './aliases.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-const { payQuery, readUpiCode } = await import('../src/pay/upi.js')
+const { payQuery, readUpiCode, selfTransferQuery } = await import('../src/pay/upi.js')
 
 test('a shop code keeps its own text and gains only the amount and currency', () => {
   const { payee } = readUpiCode('upi://pay?pa=kumar.stores@okbank&pn=Kumar%20Stores&mc=5411&sign=MEUC+a/b==')
@@ -25,4 +25,7 @@ test('anything else is refused with a reason', () => {
   const bad = ['https://example.com', 'hello', '00020101021126', 'upi://pay', 'upi://pay?pn=Shop', 'upi://pay?pa=nobank', 'upi://mandate?pa=shop@bank',
     'upi://pay?pa=shop@bank&pa=thief@bank', 'upi://pay?pa=shop@bank&P%41=thief@bank', 'upi://pay?pa=shop@bank&am=-5', 'upi://pay?pa=shop@bank&am=1e9', 'upi://pay?pa=shop@bank&cu=USD', 'upi://pay?pa=shop@bank&pn=%E0%A4%A', 'javascript:alert(1)', 'upi://pay?pa=shop@bank&tn=' + 'a'.repeat(3000)]
   for (const text of bad) { const r = readUpiCode(text); assert.ok(r.problem && !r.payee, text) }
+})
+test('a self transfer pays your own UPI ID', () => {
+  assert.equal(selfTransferQuery({ upiId: 'priya@oksbi', name: 'Priya & Co', amountPaise: 500000 }), 'pa=priya@oksbi&pn=Priya%20%26%20Co&tn=Self%20transfer&am=5000.00&cu=INR')
 })

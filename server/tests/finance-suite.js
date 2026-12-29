@@ -271,6 +271,21 @@ test('the weekly summary compares the same days', async () => {
   assert.equal(current.text, 'You spent ₹3,200.00, ₹600.00 more than the same days last week. Dining was the largest part, at ₹2,000.00.'.replaceAll('.00', current.text.includes('.00') ? '.00' : ''))
   assert.deepEqual([last.from, last.to, last.spentPaise, last.hasPrevious], ['2037-03-02', '2037-03-08', R(3500), false])
 })
+test('a bank keeps its UPI ID until it is changed on purpose', async () => {
+  const u = await newUser()
+  const bank = await u.account('Bank', 'savings', R(100))
+  const details = { name: 'Bank', type: 'savings', openingPaise: R(100), creditLimitPaise: null }
+  const saved = async () => (await u.accounts()).Bank.upiId
+  assert.equal(await saved(), null)
+  await u.ok('PUT', `/accounts/${bank.id}`, { ...details, upiId: ' priya@oksbi ' })
+  assert.equal(await saved(), 'priya@oksbi')
+  await u.ok('PUT', `/accounts/${bank.id}`, details)
+  assert.equal(await saved(), 'priya@oksbi')
+  for (const upiId of ['priya', 'a@b', 'priya@ok sbi', 'priya@oksbi&am=1']) assert.equal((await u.call('PUT', `/accounts/${bank.id}`, { ...details, upiId })).status, 422)
+  assert.equal((await u.call('POST', '/accounts', { ...details, name: 'Wallet', type: 'cash', upiId: 'priya@oksbi' })).status, 422)
+  await u.ok('PUT', `/accounts/${bank.id}`, { ...details, upiId: null })
+  assert.equal(await saved(), null)
+})
 }
 
 // Shortcuts over { call, ok }, whichever backend answers.

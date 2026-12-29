@@ -90,7 +90,7 @@ jobs:
           sleep 20
           kept=$(sqlite3 "$db" "SELECT (SELECT user_version FROM pragma_user_version) || ' ' || merchant || ' ' || amountPaise || ' ' || shares FROM transactions")
           echo "After the update: $kept"
-          test "$kept" = '2 Old lunch 12000 []' || { echo 'Records from version 1.1 were not kept'; exit 1; }
+          test "$kept" = '3 Old lunch 12000 []' || { echo 'Records from version 1.1 were not kept'; exit 1; }
           xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/updated.png" || true
           # The widget runs apart from the app, so its figures have to reach the shared folder.
           shared=$(xcrun simctl get_app_container "$phone" "$app" groups | cut -f2 | head -1)

@@ -9,6 +9,7 @@ import { useAccounts } from '../../lib/queries.js'
 import { useEntry } from '../transactions/EntryProvider.jsx'
 import { AccountForm } from './AccountForms.jsx'
 import { CreditUse, StatementFacts } from './CardFacts.jsx'
+import { SelfTransfer } from './SelfTransfer.jsx'
 
 const total = (rows, key) => rows.reduce((n, a) => n + a[key], 0)
 export function AccountsPage() {
@@ -38,6 +39,7 @@ export function AccountsPage() {
                   )
                 })}</ul>
                 <p className="flex justify-between border-t-2 border-ink/70 py-3 font-bold"><span>Total</span><Money paise={total(liquid, 'balancePaise')} /></p>
+                <SelfTransfer accounts={liquid} />
               </> : <p className="py-6 text-muted">Add a cash or savings account to track what you can spend.</p>}
             </Section>
             <Section title="Credit cards">

@@ -78,6 +78,8 @@ In a browser preview, open `/?link=ledgerly://add`.
 
 Scan & Pay on Overview reads a UPI QR code with the camera, takes the amount and category, and opens Google Pay at `gpay://upi/pay` with the details filled in. You approve the payment in Google Pay. Google Pay on iPhone does not report back, so the app then asks whether the payment went through and saves an expense only if you say yes. The question waits on the phone until it is answered, and the shortcut above is ignored while it waits.
 
+**Transfer with Google Pay** on Accounts moves money between your own banks the same way, and appears once you have two bank accounts. It asks for the receiving bank's UPI ID once and remembers it. A yes saves a transfer, which is not spending. Google Pay has no public link to its own self transfer screen, so this is a payment to your own UPI ID, and you choose the paying bank in Google Pay.
+
 The app cannot confirm a payment, and Google Pay may refuse some codes opened this way. Only `upi://pay` codes are read. Automatic payment (mandate) codes and older card network codes are refused with a message. In a browser preview, open `/?code=` followed by the encoded text of a code.
 
 **Your name:** setup asks what to call you, and Overview greets you by it. It is stored in the `profile` table on the phone and can be changed in Settings. The web app uses the name from sign-up.

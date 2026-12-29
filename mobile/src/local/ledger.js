@@ -69,7 +69,7 @@ export async function currentStatements(db) {
   return rows.map(({ repaid, ...s }) => describeStatement(s, repaid))
 }
 export async function listAccounts(db) {
-  const accounts = await db.all('SELECT id, name, type, openingPaise, creditLimitPaise, archived, createdAt FROM accounts ORDER BY archived, createdAt, id')
+  const accounts = await db.all('SELECT id, name, type, openingPaise, creditLimitPaise, upiId, archived, createdAt FROM accounts ORDER BY archived, createdAt, id')
   const effects = toMap(await db.all('SELECT accountId, SUM(deltaPaise) AS total FROM effects GROUP BY accountId'))
   const reserved = toMap(await db.all(`SELECT accountId, SUM(CASE kind WHEN 'contribution' THEN amountPaise ELSE -amountPaise END) AS total FROM goal_entries GROUP BY accountId`))
   return describeAccounts({ accounts, effects, reserved, statements: await currentStatements(db) })

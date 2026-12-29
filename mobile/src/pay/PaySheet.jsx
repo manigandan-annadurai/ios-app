@@ -12,7 +12,7 @@ import { rupees, toInput } from '@app/lib/money.js'
 import { useAccounts, useApi, useCategories } from '@app/lib/queries.js'
 import { useToday } from '@app/lib/session.jsx'
 import { shopKey } from '@app/lib/shops.js'
-import { Ledgerly } from '../device/bridge.js'
+import { startPayment } from './start.js'
 import { payQuery } from './upi.js'
 
 const schema = z.object({ amountPaise: rupees(), categoryId: z.string().min(1, 'Choose a category.'), accountId: z.string().min(1, 'Choose an account.') })
@@ -35,11 +35,7 @@ function PayForm({ payee, onClose, accounts, categories, recent }) {
   const account = [shop?.accountId, recent.accountId].find(id => accounts.some(a => a.id === id)) ?? accounts[0].id
   const form = useApiForm({
     schema, defaultValues: { amountPaise: toInput(payee.amountPaise), categoryId: categories.some(c => c.id === shop?.categoryId) ? shop.categoryId : '', accountId: account },
-    // Kept on the phone until the person says how it ended, even if iOS closes this app meanwhile.
-    save: (input, key) => Ledgerly.pay({
-      query: payQuery(payee, input.amountPaise),
-      payment: JSON.stringify({ key, entry: { type: 'expense', ...input, merchant, note: '', method: 'upi', date: today, shares: [], toAccountId: null, refundOfId: null, shareOfId: null, shareId: null } })
-    }),
+    save: (input, key) => startPayment({ query: payQuery(payee, input.amountPaise), key, entry: { type: 'expense', ...input, merchant, method: 'upi', date: today } }),
     onDone: onClose
   })
   return (

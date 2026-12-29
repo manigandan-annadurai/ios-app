@@ -44,6 +44,7 @@ export const Account = define('Account', {
   type: { type: String, enum: ['cash', 'savings', 'credit'], required: true },
   openingPaise: paise(),
   creditLimitPaise: { type: Number, default: null },
+  upiId: { type: String, default: null },
   archived: { type: Boolean, default: false },
   ...idempotent
 }, [[{ userId: 1, archived: 1 }], idempotencyIndex])

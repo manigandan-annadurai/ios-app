@@ -31,4 +31,6 @@ CREATE INDEX transactions_occurrence ON transactions (occurrenceId);
 CREATE INDEX transactions_refund ON transactions (refundOfId);
 CREATE INDEX transactions_share ON transactions (shareOfId);
 CREATE VIEW effects AS SELECT accountId, CASE WHEN type IN ('income','refund','payback') THEN amountPaise ELSE -amountPaise END AS deltaPaise, localDate FROM transactions UNION ALL SELECT toAccountId, amountPaise, localDate FROM transactions WHERE toAccountId IS NOT NULL;
+`, `
+ALTER TABLE accounts ADD COLUMN upiId TEXT;
 `]

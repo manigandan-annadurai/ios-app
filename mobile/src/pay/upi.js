@@ -1,5 +1,6 @@
 // Reads the text of a UPI QR code, such as upi://pay?pa=shop@bank&pn=Shop. Nothing is paid here: Google Pay does that.
 import { formatDecimal, parseRupees } from '@app/lib/money.js'
+import { isUpiId } from '@domain/upi.js'
 
 const NOT_UPI = 'This is not a UPI payment code. Look for the UPI mark next to the code.'
 const UNSAFE = 'This UPI code is damaged or unusual, so it was not opened. Try scanning it in Google Pay.'
@@ -23,7 +24,7 @@ export function readUpiCode(text) {
     // The code's own text is passed on as it is. Only characters a link cannot hold are encoded.
     if (key !== 'am' || (value && parseRupees(value) !== 0)) kept.push(part.replace(/[^\w\-.~!$'()*+,;=:@/?%]/gu, encodeURIComponent))
   }
-  if (!/^[a-z0-9._-]{2,255}@[a-z][a-z0-9.-]{1,63}$/i.test(values.pa ?? '')) return { problem: UNSAFE }
+  if (!isUpiId(values.pa ?? '')) return { problem: UNSAFE }
   if (values.cu && values.cu.toUpperCase() !== 'INR') return { problem: 'This code is not in rupees. Scan it in Google Pay instead.' }
   const amountPaise = values.am ? parseRupees(values.am) : 0
   if (amountPaise === null || amountPaise < 0) return { problem: UNSAFE }
@@ -31,3 +32,5 @@ export function readUpiCode(text) {
 }
 // What Google Pay receives. An amount set by the code is never changed.
 export const payQuery = (payee, amountPaise) => [payee.query, !payee.amountPaise && `am=${formatDecimal(amountPaise)}`, !payee.hasCurrency && 'cu=INR'].filter(Boolean).join('&')
+// Moving money between your own banks is an ordinary payment to your own UPI ID. Google Pay has no public link to its self transfer screen.
+export const selfTransferQuery = ({ upiId, name, amountPaise }) => `pa=${upiId}&pn=${encodeURIComponent(name)}&tn=${encodeURIComponent('Self transfer')}&am=${formatDecimal(amountPaise)}&cu=INR`
