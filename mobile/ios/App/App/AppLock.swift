@@ -15,7 +15,8 @@ final class AppLock: NSObject {
     private var asking = false
     private var shouldAsk = false
     private var retries = 0
-    private var drawn = false
+    private var opened = false
+    private var waiting: [() -> Void] = []
 
     var isOn: Bool { UserDefaults.standard.bool(forKey: Self.key) }
 
@@ -32,7 +33,21 @@ final class AppLock: NSObject {
 
     func set(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: Self.key)
-        if !on { locked = false; uncover() }
+        if !on { locked = false; uncover(); tellWaiting() }
+    }
+
+    /// Runs at once when nothing is locked. The page waits for this, so its opening animation is not played behind the lock.
+    func whenUnlocked(_ done: @escaping () -> Void) {
+        waiting.append(done)
+        if !locked { tellWaiting() }
+    }
+
+    private func tellWaiting() {
+        guard !waiting.isEmpty else { return }
+        opened = true
+        let list = waiting
+        waiting = []
+        list.forEach { $0() }
     }
 
     /// "Face ID", "Touch ID" or "passcode". Nil when the iPhone has no passcode, because then nothing can be locked.
@@ -91,6 +106,7 @@ final class AppLock: NSObject {
             self.retries = 0
             self.locked = false
             self.uncover()
+            self.tellWaiting()
         }
     }
 
@@ -99,8 +115,7 @@ final class AppLock: NSObject {
         UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         let cover = UIWindow(windowScene: scene)
         cover.windowLevel = .alert + 1
-        cover.rootViewController = UIHostingController(rootView: LockView(drawn: drawn || UIAccessibility.isReduceMotionEnabled) { AppLock.shared.ask() })
-        drawn = true // the ring is only drawn in at the start, not each time the app is covered
+        cover.rootViewController = UIHostingController(rootView: LockView(drawn: opened) { AppLock.shared.ask() })
         cover.isHidden = false
         window = cover
     }
@@ -142,15 +157,14 @@ private struct RingPart: Shape {
 }
 
 private struct LockView: View {
-    @State var drawn: Bool
+    /// At the start only the faint track shows, and the page draws the ring after the unlock. Later the ring is complete.
+    let drawn: Bool
     let unlock: () -> Void
 
     private let mint = Color(red: 197 / 255, green: 244 / 255, blue: 216 / 255)
 
-    private func part(_ shape: RingPart, _ red: Double, _ green: Double, _ blue: Double, after delay: Double, lasting time: Double) -> some View {
-        shape.trim(from: 0, to: drawn ? 1 : 0)
-            .stroke(Color(red: red / 255, green: green / 255, blue: blue / 255), style: StrokeStyle(lineWidth: 88 * 200 / 1024, lineCap: .butt, lineJoin: .miter))
-            .animation(.linear(duration: time).delay(delay), value: drawn)
+    private func part(_ shape: RingPart, _ red: Double, _ green: Double, _ blue: Double) -> some View {
+        shape.stroke(Color(red: red / 255, green: green / 255, blue: blue / 255), style: StrokeStyle(lineWidth: 88 * 200 / 1024, lineCap: .butt, lineJoin: .miter))
     }
 
     // The launch screen's page and artwork at the same positions, so opening a locked app does not jump.
@@ -160,11 +174,11 @@ private struct LockView: View {
             ZStack(alignment: .topLeading) {
                 Image("LaunchBack").resizable().frame(width: page.size.width, height: page.size.height).accessibilityHidden(true)
                 ZStack {
-                    part(RingPart(from: 0, to: 1.75, bar: true), 197, 244, 216, after: 0.2, lasting: 0.24)
-                    part(RingPart(from: 1.87, to: 3.35), 242, 193, 78, after: 0.41, lasting: 0.18)
-                    part(RingPart(from: 3.47, to: 5.42), 255, 156, 136, after: 0.57, lasting: 0.23)
+                    part(RingPart(from: 0, to: 1.75, bar: true), 197, 244, 216)
+                    part(RingPart(from: 1.87, to: 3.35), 242, 193, 78)
+                    part(RingPart(from: 3.47, to: 5.42), 255, 156, 136)
                 }
-                .frame(width: 200, height: 200).offset(x: page.size.width / 2 - 100, y: middle - 190).accessibilityHidden(true)
+                .opacity(drawn ? 1 : 0).frame(width: 200, height: 200).offset(x: page.size.width / 2 - 100, y: middle - 190).accessibilityHidden(true)
                 Image("LaunchArt").offset(x: page.size.width / 2 - 150, y: middle - 190).accessibilityLabel("MG Wallet is locked")
                 Button(action: unlock) {
                     Label("Unlock", systemImage: "lock.fill").font(.headline).frame(maxWidth: 420).padding(.vertical, 16)
@@ -177,7 +191,6 @@ private struct LockView: View {
             }
         }
         .ignoresSafeArea()
-        .onAppear { drawn = true }
         .accessibilityAddTraits(.isModal)
     }
 }

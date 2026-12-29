@@ -150,6 +150,9 @@ jobs:
             return 1
           }
           result=0
+          # The opening animation has to come after the unlock, not behind it.
+          xcrun simctl io "$phone" recordVideo --codec h264 --force "$RUNNER_TEMP/start-locked.mp4" & film=$!
+          sleep 2
           xcrun simctl launch "$phone" "$app" -appLock YES
           # A slow simulator can ask for its passcode, which nobody can type here. Then the app is started once more.
           if open_lock lock-start 1; then echo 'The lock opened at the start'
@@ -159,6 +162,7 @@ jobs:
             xcrun simctl launch "$phone" "$app" -appLock YES
             open_lock lock-start-again 1 && echo 'The lock opened at the second start' || { echo 'The lock did not open at the start'; result=1; }
           fi
+          sleep 2; kill -INT $film; wait $film || true
           # Leave for another app and come back. It has to ask again.
           before=$(answers)
           xcrun simctl launch "$phone" com.apple.Preferences
@@ -177,6 +181,7 @@ jobs:
           path: |
             ${{ runner.temp }}/*.png
             ${{ runner.temp }}/start.mp4
+            ${{ runner.temp }}/start-locked.mp4
             ${{ runner.temp }}/lock.txt
           if-no-files-found: ignore
           retention-days: 14

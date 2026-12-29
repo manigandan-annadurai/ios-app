@@ -687,3 +687,22 @@ test('save a backup, erase, and restore it during setup', async ({ page }) => {
   await expect((await arrived(page, 'Overview')).getByTestId('available')).toHaveText('₹50,000')
   expect(problems).toEqual([])
 })
+
+for (const motion of ['no-preference', 'reduce']) {
+  test(`the opening animation waits for the lock, ${motion}`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: motion })
+    await page.addInitScript(() => { window.previewLock = new Promise(done => { window.unlock = done }) })
+    await page.goto('/')
+    const splash = page.locator('#splash')
+    await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeAttached()
+    await page.waitForTimeout(1500)
+    await expect(splash).not.toHaveClass('done')
+    const names = await page.evaluate(() => new Promise(done => {
+      const splash = document.getElementById('splash')
+      new MutationObserver(() => done(splash.getAnimations({ subtree: true }).filter(a => a.animationName).map(a => `${a.animationName} ${a.effect.getTiming().duration}`))).observe(splash, { attributes: true, attributeFilter: ['class'] })
+      window.unlock()
+    }))
+    expect([...new Set(names)].sort()).toEqual(motion === 'reduce' ? ['splash-fade 400', 'splash-show 450'] : ['splash-draw 250', 'splash-draw 320', 'splash-draw 330', 'splash-fade 160', 'splash-grow 560', 'splash-open 560'])
+    await expect(splash).toHaveCount(0)
+  })
+}

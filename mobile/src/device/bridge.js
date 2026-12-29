@@ -15,6 +15,7 @@ const web = () => {
     pay: async ({ query, payment }) => write({ opened: `gpay://upi/pay?${query}`, payment }),
     clearPayment: async () => write({ payment: undefined }),
     ready: async () => {},
+    unlocked: async () => window.previewLock, // a promise set by the tests
     reset: async () => localStorage.removeItem('device')
   }
 }

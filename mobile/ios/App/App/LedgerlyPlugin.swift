@@ -18,6 +18,7 @@ public class LedgerlyPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "pay", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "clearPayment", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ready", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "unlocked", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reset", returnType: CAPPluginReturnPromise)
     ]
     private static let preferencesKey = "preferences"
@@ -121,6 +122,11 @@ public class LedgerlyPlugin: CAPPlugin, CAPBridgedPlugin {
             (self.bridge?.viewController as? LedgerlyViewController)?.hideLaunchPicture()
             call.resolve()
         }
+    }
+
+    /// Answers when the lock is open, or at once without one.
+    @objc func unlocked(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { AppLock.shared.whenUnlocked { call.resolve() } }
     }
 
     @objc func reset(_ call: CAPPluginCall) {
