@@ -39,7 +39,7 @@ public class LedgerlyPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("Set a passcode on this iPhone first. You can do that in the Settings app.")
                 return
             }
-            AppLock.confirm(reason: on ? "Turn on the lock for Ledgerly." : "Turn off the lock for Ledgerly.") { passed in
+            AppLock.confirm(reason: on ? "Turn on the lock for Ledgerly." : "Turn off the lock for Ledgerly.") { passed, _ in
                 if passed { AppLock.shared.set(on) }
                 call.resolve(["lockOn": AppLock.shared.isOn])
             }
@@ -58,6 +58,7 @@ public class LedgerlyPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve()
     }
 
+    /// The page now shows its own copy of the splash, so the launch picture can go.
     /// The web view starts in the splash colour. Afterwards it takes the app's background, which shows behind the keyboard.
     @objc func ready(_ call: CAPPluginCall) {
         DispatchQueue.main.async {
@@ -65,6 +66,7 @@ public class LedgerlyPlugin: CAPPlugin, CAPBridgedPlugin {
                 self.bridge?.webView?.backgroundColor = color
                 self.bridge?.webView?.scrollView.backgroundColor = color
             }
+            (self.bridge?.viewController as? LedgerlyViewController)?.hideLaunchPicture()
             call.resolve()
         }
     }

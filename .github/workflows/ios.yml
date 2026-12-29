@@ -102,25 +102,33 @@ jobs:
           xcrun simctl openurl "$phone" 'ledgerly://add?amount=349&note=App%20closed'
           sleep 25
           xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/link-closed.png" || true
-          # Start locked, look at the cover, then let a simulated Face ID succeed.
+          # Film a normal start, to see the splash screen and how it opens.
           xcrun simctl terminate "$phone" "$app"
-          xcrun simctl spawn "$phone" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
-          xcrun simctl spawn "$phone" notifyutil -p com.apple.BiometricKit.enrollmentChanged
-          # Quick pictures of a normal start, to catch the splash screen and the change to the app.
+          xcrun simctl io "$phone" recordVideo --codec h264 --force "$RUNNER_TEMP/start.mp4" & film=$!
+          sleep 3
           xcrun simctl launch "$phone" "$app"
-          for n in 1 2 3 4; do xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/splash-$n.png" || true; done
+          sleep 8
+          kill -INT $film; wait $film || true
           xcrun simctl terminate "$phone" "$app"
+          # Start locked, look at the cover, then let a simulated Face ID succeed. The lock has to say that it was passed.
+          xcrun simctl spawn "$phone" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1 -p com.apple.BiometricKit.enrollmentChanged
           xcrun simctl launch "$phone" "$app" -appLock YES
           sleep 12
           xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/locked.png" || true
           xcrun simctl spawn "$phone" notifyutil -p com.apple.BiometricKit_Sim.pearl.match
           sleep 6
           xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/unlocked.png" || true
+          xcrun simctl spawn "$phone" log show --last 2m --style compact --predicate 'subsystem == "com.example.ledgerly" OR subsystem CONTAINS "LocalAuthentication" OR process == "coreauthd"' > "$RUNNER_TEMP/lock.txt" || true
+          grep 'ledgerly:lock' "$RUNNER_TEMP/lock.txt" || true
+          grep -q 'answered true' "$RUNNER_TEMP/lock.txt" || { echo 'The lock did not open'; exit 1; }
           xcrun simctl spawn "$phone" launchctl list | grep -q "$app" || { echo 'The app stopped running'; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always() && inputs.simulator
         with:
           name: Simulator-screenshot
-          path: ${{ runner.temp }}/*.png
+          path: |
+            ${{ runner.temp }}/*.png
+            ${{ runner.temp }}/start.mp4
+            ${{ runner.temp }}/lock.txt
           if-no-files-found: ignore
           retention-days: 14
