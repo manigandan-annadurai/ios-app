@@ -121,7 +121,8 @@ jobs:
           xcrun simctl terminate "$phone" "$app"
           node "$GITHUB_WORKSPACE/mobile/scripts/datecheck.mjs" 8123 & dates=$!
           sleep 2
-          xcrun simctl openurl "$phone" 'http://127.0.0.1:8123/'
+          # A slow simulator can take too long to open Safari. If it never opens, the measuring script fails by itself.
+          for _ in 1 2 3; do xcrun simctl openurl "$phone" 'http://127.0.0.1:8123/' && break; echo 'Safari did not open in time'; sleep 5; done
           sleep 8
           xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/dates.png" || true
           datesok=0; wait $dates || datesok=1

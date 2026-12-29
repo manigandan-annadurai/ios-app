@@ -22,4 +22,4 @@ const server = createServer(async (req, res) => {
   // Stays up a little longer, so a screenshot still shows the page.
   setTimeout(() => process.exit(good ? 0 : 1), 6000)
 }).listen(Number(process.argv[2]) || 8123, '127.0.0.1')
-setTimeout(() => { console.log('Date boxes: Safari did not answer'); process.exit(1) }, 90_000)
+setTimeout(() => { console.log('Date boxes: Safari did not answer'); process.exit(1) }, 150_000)
