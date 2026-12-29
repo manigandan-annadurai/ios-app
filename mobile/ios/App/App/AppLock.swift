@@ -74,7 +74,7 @@ final class AppLock: NSObject {
         asking = true
         Self.log.notice("asking")
         shouldAsk = false
-        Self.confirm(reason: "Unlock Ledgerly to see your money.") { passed, refused in
+        Self.confirm(reason: "Unlock MG Wallet to see your money.") { passed, refused in
             self.asking = false
             guard passed else {
                 // iOS can drop the question while the app is still opening, so ask again. The Unlock button always works too.
@@ -137,7 +137,7 @@ private struct LockView: View {
                 Color(red: 16 / 255, green: 72 / 255, blue: 61 / 255)
                 mint.opacity(0.25).frame(width: 1).offset(x: 55.5)
                 mint.opacity(0.25).frame(height: 1).offset(y: middle - 0.5)
-                Image("SplashArt").offset(x: 44, y: middle - 104).accessibilityLabel("Ledgerly is locked")
+                Image("SplashArt").offset(x: 44, y: middle - 104).accessibilityLabel("MG Wallet is locked")
                 Button(action: unlock) {
                     Label("Unlock", systemImage: "lock.fill").font(.headline).frame(maxWidth: 420).padding(.vertical, 16)
                         .background(mint, in: RoundedRectangle(cornerRadius: 14))

@@ -29,7 +29,7 @@ export function useSetPreferences() {
   return useMutation({
     mutationFn: async change => {
       const preferences = { ...client.getQueryData(KEY).preferences, ...change }
-      if (native && (change.bills || change.weekly) && (await LocalNotifications.requestPermissions()).display !== 'granted') throw new Error('Notifications are off for Ledgerly. Turn them on in the iPhone Settings app, under Notifications.')
+      if (native && (change.bills || change.weekly) && (await LocalNotifications.requestPermissions()).display !== 'granted') throw new Error('Notifications are off for MG Wallet. Turn them on in the iPhone Settings app, under Notifications.')
       await Ledgerly.setPreferences({ value: JSON.stringify(preferences) })
       return preferences
     },

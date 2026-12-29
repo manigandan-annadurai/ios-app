@@ -40,13 +40,13 @@ struct FiguresView: View {
     var body: some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(entry.figures?.title ?? "Ledgerly").font(.caption.weight(.semibold)).foregroundColor(mint)
+                Text(entry.figures?.title ?? "MG Wallet").font(.caption.weight(.semibold)).foregroundColor(mint)
                 Spacer(minLength: 0)
                 if let figures = entry.figures, !expired {
                     Text(figures.amount).font(.title.bold()).minimumScaleFactor(0.5).lineLimit(1).privacySensitive()
                     Text(figures.note).font(.caption).opacity(0.8).lineLimit(2)
                 } else {
-                    Text(expired ? "Open Ledgerly to update this" : "Open Ledgerly once to fill this in").font(.subheadline.weight(.semibold))
+                    Text(expired ? "Open MG Wallet to update this" : "Open MG Wallet once to fill this in").font(.subheadline.weight(.semibold))
                     if !expired { Text("If this stays, this install cannot share data with widgets.").font(.caption2).opacity(0.8) }
                 }
             }

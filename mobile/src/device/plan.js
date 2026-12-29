@@ -28,7 +28,7 @@ export function planReminders({ preferences, obligations, today, now, hideAmount
   if (preferences.weekly) {
     const weekday = new Date(`${today}T00:00:00Z`).getUTCDay()
     const monday = addDays(today, (8 - weekday) % 7)
-    for (let i = 0; i < 6; i++) list.push({ date: addDays(monday, i * 7), path: '/overview', title: 'Your week in Ledgerly', body: 'See what you spent last week and how it compares.' })
+    for (let i = 0; i < 6; i++) list.push({ date: addDays(monday, i * 7), path: '/overview', title: 'Your week in MG Wallet', body: 'See what you spent last week and how it compares.' })
   }
   return list.map(({ date, ...r }) => ({ ...r, at: at(date) })).filter(r => r.at > now).sort((a, b) => a.at - b.at).slice(0, LIMIT).map((r, i) => ({ id: i + 1, ...r }))
 }

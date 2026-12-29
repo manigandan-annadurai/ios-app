@@ -1,4 +1,4 @@
-# Ledgerly
+# MG Wallet
 
 A personal money tracker that answers one question first: what is free to spend until payday. It comes in two forms that share the same screens and the same money rules.
 
@@ -106,6 +106,8 @@ npm run test:e2e:ios
 
 ## Renaming
 
-Change `client/src/config/brand.js`, the titles in `client/index.html` and `mobile/index.html`, and `appName` in `mobile/capacitor.config.json`. In Xcode, change the display name. Then run `node mobile/scripts/splash.js` to redraw the splash screen with the new name and tagline.
+The app was first called Ledgerly. That word is still used where nobody sees it: the app identifier, the `ledgerly://` link, file names and the database name. Changing the identifier would make iOS treat it as a different app with no data.
+
+To change the visible name again, edit `client/src/config/brand.js`, the titles in `client/index.html` and `mobile/index.html`, and `appName` in `mobile/capacitor.config.json`. Change the display name in both `Info.plist` files and the few sentences in the Swift files and `mobile/src/device`. Then run `node mobile/scripts/splash.js` to redraw the icon and splash screen.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the money rules and security design.

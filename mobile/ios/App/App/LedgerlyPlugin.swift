@@ -39,7 +39,7 @@ public class LedgerlyPlugin: CAPPlugin, CAPBridgedPlugin {
                 call.reject("Set a passcode on this iPhone first. You can do that in the Settings app.")
                 return
             }
-            AppLock.confirm(reason: on ? "Turn on the lock for Ledgerly." : "Turn off the lock for Ledgerly.") { passed, _ in
+            AppLock.confirm(reason: on ? "Turn on the lock for MG Wallet." : "Turn off the lock for MG Wallet.") { passed, _ in
                 if passed { AppLock.shared.set(on) }
                 call.resolve(["lockOn": AppLock.shared.isOn])
             }
