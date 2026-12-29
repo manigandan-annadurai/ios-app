@@ -46,22 +46,24 @@ final class AppLock: NSObject {
         }
     }
 
-    static func confirm(reason: String, done: @escaping (Bool, LAError.Code?) -> Void) {
+    static func confirm(reason: String, done: @escaping (_ passed: Bool, _ refused: Bool) -> Void) {
         let context = LAContext()
         var problem: NSError?
         guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &problem) else {
             // Without a passcode the iPhone cannot check anyone. Staying locked would lose the data for good.
             log.notice("cannot ask, code \(problem?.code ?? 0, privacy: .public)")
-            done(problem?.code == LAError.Code.passcodeNotSet.rawValue, nil)
+            done(problem?.code == LAError.Code.passcodeNotSet.rawValue, false)
             return
         }
         context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { passed, error in
             DispatchQueue.main.async {
                 // The request ends if its context is released, so it is kept until the answer.
                 withExtendedLifetime(context) {
-                    let code = (error as? LAError)?.code
-                    log.notice("answered \(passed, privacy: .public), code \(code?.rawValue ?? 0, privacy: .public)")
-                    done(passed, code)
+                    let code = (error as NSError?)?.code ?? 0
+                    log.notice("answered \(passed, privacy: .public), code \(code, privacy: .public)")
+                    // These come from the person. Any other failure means iOS could not show or finish the question.
+                    let choices: [LAError.Code] = [.userCancel, .userFallback, .authenticationFailed, .biometryLockout]
+                    done(passed, choices.contains { $0.rawValue == code })
                 }
             }
         }
@@ -72,11 +74,11 @@ final class AppLock: NSObject {
         asking = true
         Self.log.notice("asking")
         shouldAsk = false
-        Self.confirm(reason: "Unlock Ledgerly to see your money.") { passed, code in
+        Self.confirm(reason: "Unlock Ledgerly to see your money.") { passed, refused in
             self.asking = false
             guard passed else {
-                // iOS can drop the question while the app is still opening. That is not a refusal, so ask again.
-                if [.systemCancel, .appCancel, .notInteractive, .invalidContext].contains(code), self.retries < 5 {
+                // iOS can drop the question while the app is still opening, so ask again. The Unlock button always works too.
+                if !refused, self.retries < 5 {
                     self.retries += 1
                     self.shouldAsk = true
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
