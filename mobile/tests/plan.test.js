@@ -1,7 +1,7 @@
 import './aliases.js'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-const { planReminders, readPreferences, widgetFigures } = await import('../src/device/plan.js')
+const { backupDue, planReminders, readPreferences, widgetFigures } = await import('../src/device/plan.js')
 
 const today = '2037-03-10' // a Tuesday
 const bill = (dueDate, more = {}) => ({ kind: 'commitment', name: 'Rent', remainingPaise: 1200000, dueDate, ...more })
@@ -28,7 +28,22 @@ test('weekly summaries fall on Mondays, and iOS is never given too many', () => 
   assert.deepEqual([weekly.length, weekly[0].at.getDate(), ...new Set(weekly.map(r => r.at.getDay()))], [6, 16, 1])
   assert.equal(plan({ bills: true, weekly: true }, Array.from({ length: 80 }, () => bill('2037-03-25'))).length, 60)
 })
-test('unreadable settings fall back to everything off', () => assert.deepEqual(readPreferences('oops'), { bills: false, daysBefore: 1, weekly: false }))
+test('unreadable settings fall back to the defaults', () => assert.deepEqual(readPreferences('oops'), { bills: false, daysBefore: 1, weekly: false, monthly: false, backup: true }))
+test('a backup is asked for 30 days after the last one, or after setup', () => {
+  const due = (preferences, since = '2037-01-01') => backupDue({ preferences: readPreferences(JSON.stringify(preferences)), since })
+  assert.equal(due({}), '2037-01-31')
+  assert.equal(due({ lastBackup: '2037-03-01' }), '2037-03-31')
+  assert.equal(due({ backupLater: '2037-03-17' }), '2037-03-17')
+  assert.equal(due({ lastBackup: '2037-03-12', backupLater: '2037-03-17' }), '2037-04-11')
+  assert.deepEqual([due({ backup: false }), due({}, null)], [null, null])
+  const list = more => plan({ ...more }, [], { since: '2037-01-01' }).map(r => [r.at.getMonth() + 1, r.at.getDate(), r.path])
+  assert.deepEqual(list({ lastBackup: '2037-03-01' }), [[3, 31, '/settings']])
+  assert.deepEqual(list({}), [[3, 11, '/settings']]) // already late, so tomorrow
+  assert.deepEqual(list({ backup: false }), [])
+})
+test('the month summary is announced on the 1st for the month before', () => {
+  assert.deepEqual(plan({ monthly: true }).map(r => [r.at.getMonth() + 1, r.at.getDate(), r.title]), [[4, 1, 'Your March summary is ready'], [5, 1, 'Your April summary is ready']])
+})
 test('the widget shows what is free, and hides it when asked', () => {
   const position = { status: 'ready', availablePaise: 3000000, today: '2037-03-30', payday: '2037-03-31' }
   const shown = widgetFigures({ position, hideAmounts: false })

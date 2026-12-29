@@ -10,6 +10,12 @@ A personal money tracker that answers one question first: what is free to spend 
 
 The two do not sync. Use fictional data while developing.
 
+Both apps have:
+
+- **Monthly summary:** a finished month on one page, compared with the month before. Open it from Reports, or from Overview in the first week of a month.
+- **Export:** the filtered transactions as an Excel file with totals and a page by category, or as CSV. Text is never stored as a formula. `server/src/domain/xlsx.js` writes the file without a library.
+- **Overdue bills:** several late dates of one bill are shown together, and Overview gathers all late payments in one line.
+
 ## Web app
 
 Needs Node 22.12 or newer and MongoDB on `127.0.0.1:27017`. A standalone server is enough.
@@ -89,14 +95,16 @@ The app cannot confirm a payment, and Google Pay may refuse some codes opened th
 **Lock, reminders and widget**
 
 - Settings > App lock asks for Face ID, Touch ID or the iPhone passcode each time you open or return to the app. It covers the screen. It does not encrypt the data.
-- Settings > Reminders sends notifications at 9 am before a bill or card payment is due and again on the day, and a weekly one on Mondays. They are planned on the phone each time the app is open, up to about two months ahead.
+- Settings > Reminders sends notifications at 9 am before a bill or card payment is due and again on the day, a weekly one on Mondays and, if you turn it on, a monthly one on the 1st. They are planned on the phone each time the app is open, up to about two months ahead.
 - The widget shows what is available until payday. It gets the figure through an App Group, or a shared keychain entry if the group is missing. Tools that install with a free Apple ID may allow neither. The widget then says that it cannot share data, and the rest of the app is unaffected.
+
+**Receipts:** an expense can hold one photo, iOS app only. It is made smaller (1200 pixels, usually under 200 KB) and stored in the database, without the place and time a camera adds. Deleting the transaction deletes its photo.
 
 **About the data**
 
 - The file is not encrypted by the app. It relies on the phone's own lock and storage protection.
 - iPhone backups include it. Set `iosExcludeFromBackup` under `CapacitorSQLite` in `mobile/capacitor.config.json` to leave it out.
-- Deleting the app deletes the data. Settings, Backup saves every record as one readable JSON file, and restores it there or on the first setup screen. A restore checks the file, then replaces everything or changes nothing. App lock and reminder settings are not in the file.
+- Deleting the app deletes the data. Settings, Backup saves every record and receipt photo as one readable JSON file, and restores it there or on the first setup screen. A restore checks the file, then replaces everything or changes nothing. App lock and reminder settings are not in the file. After 30 days without a backup, Overview asks for one, and so does a notification if notifications are allowed. The reminder can be turned off in Settings.
 - Settings has "Erase all data".
 
 **How it fits together:** `mobile/src/local` answers the same requests as the web API, using SQLite. A file in `mobile/src/overrides` replaces the web file at the same path, such as the page frame and sheets. Everything else comes from `client/src` and `server/src/domain`. To change the database, add an entry to `mobile/src/local/schema.js` and never edit a released one.

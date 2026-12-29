@@ -31,7 +31,9 @@ export function useSetPreferences() {
   return useMutation({
     mutationFn: async change => {
       const preferences = { ...client.getQueryData(KEY).preferences, ...change }
-      if (native && (change.bills || change.weekly) && (await LocalNotifications.requestPermissions()).display !== 'granted') throw new Error('Notifications are off for MG Wallet. Turn them on in the iPhone Settings app, under Notifications.')
+      const allowed = !native || !['bills', 'weekly', 'monthly', 'backup'].some(k => change[k]) || (await LocalNotifications.requestPermissions()).display === 'granted'
+      // The backup reminder also shows on Overview, so it works without notifications.
+      if (!allowed && !change.backup) throw new Error('Notifications are off for MG Wallet. Turn them on in the iPhone Settings app, under Notifications.')
       await Ledgerly.setPreferences({ value: JSON.stringify(preferences) })
       return preferences
     },
@@ -63,13 +65,13 @@ export function DeviceSync() {
   const position = useApi('/overview').data?.position
   useEffect(() => {
     if (!preferences || !bills) return
-    queued(() => schedule(planReminders({ preferences, obligations: bills.obligations, today: bills.today, now: new Date(), hideAmounts: user.hideAmounts })))
-  }, [preferences, bills, user.hideAmounts])
+    queued(() => schedule(planReminders({ preferences, obligations: bills.obligations, today: bills.today, now: new Date(), hideAmounts: user.hideAmounts, since: user.since })))
+  }, [preferences, bills, user.hideAmounts, user.since])
   useEffect(() => { if (position) queued(() => Ledgerly.updateWidget(widgetFigures({ position, hideAmounts: user.hideAmounts }))) }, [position, user.hideAmounts])
   useEffect(() => {
     // The day may have changed while the app was away.
     const back = Device.addListener('appStateChange', ({ isActive }) => { if (isActive) client.invalidateQueries({ predicate: q => q.queryKey[0] !== 'session' }) })
-    const tapped = native && LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => { const path = notification.extra?.path; if (['/bills', '/overview'].includes(path)) navigate(path) })
+    const tapped = native && LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => { const path = notification.extra?.path; if (['/bills', '/overview', '/summary', '/settings'].includes(path)) navigate(path) })
     return () => { for (const l of [back, tapped]) if (l) l.then(x => x.remove()) }
   }, [client, navigate])
   return null

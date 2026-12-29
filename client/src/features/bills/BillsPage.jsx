@@ -7,6 +7,7 @@ import { Page, Section } from '../../components/Page.jsx'
 import { Badge, Empty, Loaded, Progress } from '../../components/Status.jsx'
 import { daysBetween, dueText, formatDate, formatDay } from '../../lib/dates.js'
 import { toInput } from '../../lib/money.js'
+import { groupLate, owed } from '../../lib/overdue.js'
 import { useApi, useNames } from '../../lib/queries.js'
 import { categoryColour } from '../../lib/tones.js'
 import { useEntry } from '../transactions/EntryProvider.jsx'
@@ -38,14 +39,13 @@ export function BillsPage() {
         const more = after.length - later.length + expected.length - income.length
         const active = commitments.filter(c => !c.stoppedOn)
         const stopped = commitments.filter(c => c.stoppedOn)
-        const total = rows => rows.filter(o => !o.viaCard).reduce((n, o) => n + o.remainingPaise, 0)
 
         const icon = (o, statement) => <Glyph name={names.category(o.categoryId)?.icon} type={statement ? 'repayment' : undefined} colour={statement ? 'var(--move)' : categoryColour(o.categoryId, names.categories)} className="size-10" />
-        const row = (o, statement) => (
-          <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-3 py-4">
-            {icon(o, statement)}
+        const row = (o, statement, inGroup) => (
+          <li key={o.id} className={`flex flex-wrap items-center gap-x-3 gap-y-3 ${inGroup ? 'py-3' : 'py-4'}`}>
+            {!inGroup && icon(o, statement)}
             <div className="min-w-0 flex-1 basis-28">
-              <p className="font-semibold">{o.name}{statement && <span className="font-normal text-muted"> statement</span>}</p>
+              {!inGroup && <p className="font-semibold">{o.name}{statement && <span className="font-normal text-muted"> statement</span>}</p>}
               <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">{formatDay(o.dueDate)}{o.dueDate < today ? <Badge tone="bad" icon={CircleAlert}>{dueText(o.dueDate, today)}</Badge> : <span>{dueText(o.dueDate, today)}</span>}{o.instalments && <span>Instalment {o.number} of {o.instalments}</span>}{o.viaCard && <Badge>Counted in card statement</Badge>}</p>
             </div>
             <div className="text-right"><Money paise={o.remainingPaise} className="font-semibold" />{o.paidPaise > 0 && <p className="text-sm text-muted"><Money paise={o.paidPaise} /> paid of <Money paise={o.amountPaise} /></p>}{statement && o.minimumRemainingPaise > 0 && <p className="text-sm text-muted">Minimum <Money paise={o.minimumRemainingPaise} /></p>}</div>
@@ -56,7 +56,15 @@ export function BillsPage() {
             </div>
           </li>
         )
-        const group = (title, rows) => rows.length > 0 && <Section title={title} aside={<Money paise={total(rows)} className="font-bold" />}><ul className="stagger divide-y">{rows.map(o => row(o, o.kind === 'statement'))}</ul></Section>
+        const group = (title, rows) => rows.length > 0 && <Section title={title} aside={<Money paise={owed(rows)} className="font-bold" />}><ul className="stagger divide-y">{rows.map(o => row(o, o.kind === 'statement'))}</ul></Section>
+        const lateGroup = g => g.items.length === 1 ? row(g.items[0], g.items[0].kind === 'statement') : (
+          <li key={g.key} className="py-4">
+            <div className="flex items-center gap-3">{icon(g.items[0], g.items[0].kind === 'statement')}
+              <div className="min-w-0 flex-1"><p className="font-semibold">{g.name}</p><p className="mt-0.5 text-sm text-muted">{g.items.length} dates not paid, since {formatDate(g.items[0].dueDate)}</p></div>
+              <Money paise={g.remainingPaise} className="font-semibold" /></div>
+            <ul aria-label={`Overdue dates for ${g.name}`} className="mt-2 ml-5 divide-y border-l-2 border-danger pl-4">{g.items.map(o => row(o, o.kind === 'statement', true))}</ul>
+          </li>
+        )
         const commitmentRow = c => (
           <li key={c.id}><button type="button" onClick={() => setSheet({ view: c.id })} className="row-hover -mx-2 flex w-[calc(100%+16px)] items-center gap-4 rounded-card px-2 py-4 text-left">
             {icon(c)}
@@ -75,7 +83,7 @@ export function BillsPage() {
               <div className="grid gap-x-12 gap-y-12 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <div className="space-y-10">
                   {late.length === 0 && soon.length === 0 && <p className="flex items-center gap-2 font-semibold text-brand"><CircleCheck className="size-5" aria-hidden="true" />{payday ? 'Nothing else is due before payday.' : 'Nothing is overdue.'}</p>}
-                  {group('Overdue', late)}{group('Before payday', soon)}{group(payday ? 'After payday' : 'Coming up', later)}
+                  {late.length > 0 && <Section title={<span className="flex items-center gap-2 text-danger"><CircleAlert className="size-5" aria-hidden="true" />Overdue</span>} aside={<Money paise={owed(late)} className="font-bold text-danger" />}><ul className="stagger divide-y">{groupLate(late).map(lateGroup)}</ul></Section>}{group('Before payday', soon)}{group(payday ? 'After payday' : 'Coming up', later)}
                   {income.length > 0 && <Section title="Expected income" aside={<span className="text-sm text-muted">Not counted until received</span>}><ul className="divide-y">{income.map(o => row(o))}</ul></Section>}
                   {(more > 0 || all) && <Button look="secondary" onClick={() => setAll(!all)}>{all ? 'Show the next 5 weeks only' : `Show ${more} later ${more === 1 ? 'date' : 'dates'}`}</Button>}
                 </div>

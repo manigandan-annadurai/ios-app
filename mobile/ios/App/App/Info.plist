@@ -32,7 +32,7 @@
 		</dict>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Reads a payment QR code when you tap Scan &amp; Pay. Nothing is recorded.</string>
+	<string>Reads payment QR codes and takes photos of receipts. Photos stay on this phone.</string>
 	<key>NSFaceIDUsageDescription</key>
 	<string>Unlocks MG Wallet, so only you can see your money.</string>
 	<key>LSRequiresIPhoneOS</key>

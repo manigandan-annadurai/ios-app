@@ -42,6 +42,8 @@ function Reminders({ device }) {
         <Switch label="Bills and card payments" note="At 9 am before each due date, and again on the day if it is still unpaid." read={d => d.preferences.bills} disabled={save.isPending} save={(v, done) => save.mutate({ bills: v }, done)} />
         {bills && <div className="grid items-center gap-3 py-5 sm:grid-cols-2"><p className="font-semibold">Remind me</p><Segmented legend="Remind me" name="days-before" value={String(daysBefore)} onChange={v => save.mutate({ daysBefore: Number(v) })} options={[['1', '1 day before'], ['2', '2 days'], ['3', '3 days']].map(([value, label]) => ({ value, label }))} /></div>}
         <Switch label="Weekly summary" note="Monday at 9 am. Your week is on the Overview page." read={d => d.preferences.weekly} disabled={save.isPending} save={(v, done) => save.mutate({ weekly: v }, done)} />
+        <Switch label="Monthly summary" note="On the 1st at 9 am, for the month that just ended." read={d => d.preferences.monthly} disabled={save.isPending} save={(v, done) => save.mutate({ monthly: v }, done)} />
+        <Switch label="Backup reminder" note="When you have not saved a backup for 30 days. It also shows on Overview." read={d => d.preferences.backup} disabled={save.isPending} save={(v, done) => save.mutate({ backup: v }, done)} />
       </div>
       <ErrorText>{save.error?.message}</ErrorText>
     </Section>

@@ -1,5 +1,5 @@
 import { keepPreviousData } from '@tanstack/react-query'
-import { ArrowDown, ArrowRight, ArrowUp, CircleAlert, CircleCheck, Minus, ReceiptText, TriangleAlert } from 'lucide-react'
+import { ArrowDown, ArrowRight, ArrowUp, CalendarCheck, CircleAlert, CircleCheck, Minus, ReceiptText, TriangleAlert } from 'lucide-react'
 import { Link } from 'react-router'
 import { Button } from '../../components/Button.jsx'
 import { Glyph } from '../../components/Glyph.jsx'
@@ -7,13 +7,15 @@ import { Money } from '../../components/Money.jsx'
 import { Page, Section, useMonth } from '../../components/Page.jsx'
 import { Badge, Empty, Loaded, Skeleton } from '../../components/Status.jsx'
 import { toQuery } from '../../lib/api.js'
-import { dueText, formatDate, formatMonth, monthRange } from '../../lib/dates.js'
+import { dueText, formatDate, formatMonth, monthRange, shiftMonth } from '../../lib/dates.js'
+import { groupLate, owed } from '../../lib/overdue.js'
 import { useApi, useNames } from '../../lib/queries.js'
 import { useMoney } from '../../lib/session.jsx'
 import { categoryColour } from '../../lib/tones.js'
 import { Greeting } from '../greeting/Greeting.jsx'
 import { useEntry } from '../transactions/EntryProvider.jsx'
 import { TransactionList } from '../transactions/TransactionList.jsx'
+import { BackupNudge } from './BackupNudge.jsx'
 import { CategoryDonut, colourSlices, share } from './CategoryDonut.jsx'
 import { MoneyFlow } from './MoneyFlow.jsx'
 import { QuickAction } from './QuickAction.jsx'
@@ -25,10 +27,21 @@ const more = (to, label) => <Link to={to} className="inline-flex min-h-9 items-c
 
 function Upcoming({ position }) {
   const names = useNames()
-  const items = position.obligations.slice(0, 4)
+  const late = groupLate(position.obligations)
+  const rows = late.flatMap(g => g.items)
+  // One late bill has room for its own row. More than one become a single line, so they cannot push each other out of sight.
+  const together = rows.length > 1
+  const items = position.obligations.filter(o => !together || !o.overdue).slice(0, together ? 3 : 4)
   return (
     <Section title="What needs paying next" aside={more('/bills', 'All bills')}>
-      {items.length === 0 ? <Empty icon={CircleCheck} title="Nothing is due" action={more('/bills', 'Add a commitment')}>Add rent, subscriptions or an EMI to have them set aside before payday.</Empty> : (
+      {together && (
+        <Link to="/bills" className="mt-3 flex items-center gap-3 rounded-card bg-danger-soft px-3 py-3 text-danger">
+          <CircleAlert className="size-5 shrink-0" aria-hidden="true" />
+          <span className="min-w-0 flex-1"><span className="block font-semibold">{rows.length} payments overdue</span><span className="block truncate text-sm">{late.map(g => g.items.length > 1 ? `${g.name} (${g.items.length})` : g.name).join(', ')}</span></span>
+          <Money paise={owed(rows)} className="font-bold" /><ArrowRight className="size-4 shrink-0" aria-hidden="true" />
+        </Link>
+      )}
+      {items.length === 0 ? !together && <Empty icon={CircleCheck} title="Nothing is due" action={more('/bills', 'Add a commitment')}>Add rent, subscriptions or an EMI to have them set aside before payday.</Empty> : (
         <ul className="divide-y">{items.map(o => (
           <li key={o.id} className="flex items-center gap-3 py-3">
             <Glyph name={names.category(o.categoryId)?.icon} type={o.kind === 'statement' ? 'repayment' : undefined} colour={o.kind === 'statement' ? 'var(--move)' : categoryColour(o.categoryId, names.categories)} />
@@ -101,6 +114,11 @@ function Week({ data }) {
     </Section>
   )
 }
+// In the first week of a month, points to the month that just ended.
+function MonthReady({ data }) {
+  if (!data.period.live || !data.hasTransactions || data.period.days > 7) return null
+  return <Link to="/summary" className="mb-6 flex min-h-12 items-center gap-3 rounded-card border bg-surface px-4 py-2.5 font-semibold"><CalendarCheck className="size-5 text-brand" aria-hidden="true" /><span className="flex-1">Your {formatMonth(shiftMonth(data.month, -1)).split(' ')[0]} summary is ready</span><ArrowRight className="size-4 text-brand" aria-hidden="true" /></Link>
+}
 export function OverviewPage() {
   const month = useMonth()
   const openEntry = useEntry()
@@ -110,6 +128,7 @@ export function OverviewPage() {
     <Page title="Overview" intro={<Greeting action={<QuickAction />} />} month={month}>
       <Loaded query={query} skeleton={skeleton}>{data => (
         <div className={`stagger transition-opacity duration-200 ${query.isPlaceholderData ? 'opacity-60' : ''}`}>
+          <BackupNudge /><MonthReady data={data} />
           <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"><PaydayPanel position={data.position} live={data.period.live} /><Upcoming position={data.position} /></div>
           <MoneyFlow month={data.month} live={data.period.live} totals={data.monthTotals} />
           <BudgetAlerts data={data} />

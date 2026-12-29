@@ -67,7 +67,7 @@ export function describeObligations({ today, occurrences, statements, cards }) {
   const nameOf = new Map(cards.map(c => [idOf(c), c.name]))
   return [
     ...occurrences.filter(o => !o.incoming && o.remainingPaise > 0).map(o => ({
-      kind: 'commitment', id: idOf(o), name: o.name, categoryId: o.categoryId, detail: o.kind, dueDate: o.dueDate, amountPaise: o.amountPaise, paidPaise: o.paidPaise,
+      kind: 'commitment', id: idOf(o), commitmentId: o.commitmentId, name: o.name, categoryId: o.categoryId, detail: o.kind, dueDate: o.dueDate, amountPaise: o.amountPaise, paidPaise: o.paidPaise,
       remainingPaise: o.remainingPaise, viaCard: o.viaCard, overdue: o.dueDate < today, number: o.number, instalments: o.instalments, accountId: o.accountId
     })),
     ...statements.filter(s => s.remainingPaise > 0).map(s => ({

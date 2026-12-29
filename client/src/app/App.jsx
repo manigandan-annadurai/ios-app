@@ -17,6 +17,7 @@ const Bills = page(() => import('../features/bills/BillsPage.jsx'), 'BillsPage')
 const Goals = page(() => import('../features/goals/GoalsPage.jsx'), 'GoalsPage')
 const Owed = page(() => import('../features/owed/OwedPage.jsx'), 'OwedPage')
 const Reports = page(() => import('../features/reports/ReportsPage.jsx'), 'ReportsPage')
+const Summary = page(() => import('../features/summary/SummaryPage.jsx'), 'SummaryPage')
 const Settings = page(() => import('../features/settings/SettingsPage.jsx'), 'SettingsPage')
 
 const Splash = ({ children }) => <main className="mx-auto max-w-md px-6 py-16"><BrandMark /><div className="mt-10">{children}</div></main>
@@ -52,6 +53,7 @@ export function App() {
           <Route path="goals" element={<Goals />} />
           <Route path="owed" element={<Owed />} />
           <Route path="reports" element={<Reports />} />
+          <Route path="summary" element={<Summary />} />
           <Route path="settings" element={<Settings />} />
         </Route>
       </Route>

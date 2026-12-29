@@ -1,5 +1,6 @@
 import { Router } from 'express'
 import mongoose from 'mongoose'
+import { transactionBook, XLSX_TYPE } from '../domain/book.js'
 import { TRANSACTION_HEADER, transactionRow } from '../domain/csv.js'
 import { AppError, notFound } from '../http/errors.js'
 import { present } from '../http/respond.js'
@@ -14,7 +15,7 @@ import * as categories from '../services/categories.js'
 import * as commitments from '../services/commitments.js'
 import * as goals from '../services/goals.js'
 import { idempotencyKey } from '../services/idempotency.js'
-import { loadOverview, loadReport, pastOrCurrentMonth } from '../services/overview.js'
+import { loadOverview, loadReport, loadSummary, pastOrCurrentMonth } from '../services/overview.js'
 import * as transactions from '../services/transactions.js'
 import * as users from '../services/users.js'
 import * as v from '../validation/schemas.js'
@@ -56,6 +57,7 @@ api.post('/onboarding', body(v.onboarding), async (req, res) => res.status(201).
 
 api.get('/overview', query(v.monthQuery), send(req => loadOverview(req.user, req.filters.month)))
 api.get('/reports', query(v.reportQuery), send(req => loadReport(req.user, req.filters)))
+api.get('/summary', query(v.monthQuery), send(req => loadSummary(req.user, req.filters.month)))
 
 api.get('/accounts', send(req => accountsWithBalances(req.userId)))
 api.post('/accounts', body(v.account), send(req => accounts.createAccount(req.userId, req.input, req.idempotencyKey), 201))
@@ -74,12 +76,22 @@ api.delete('/categories/:id', send(req => categories.deleteCategory(req.userId, 
 api.get('/transactions', query(v.transactionFilters), send(req => transactions.listTransactions(req.userId, req.filters)))
 api.get('/owed', send(req => transactions.loadOwed(req.userId)))
 api.get('/transactions/defaults', send(req => transactions.entryDefaults(req.userId)))
-api.get('/transactions/export.csv', query(v.exportFilters), async (req, res) => {
+async function loadExport(req) {
   const [rows, accountList, categoryList] = await Promise.all([
     transactions.exportCursor(req.userId, req.filters), Account.find({ userId: req.userId }).lean(), Category.find({ userId: req.userId }).lean()
   ])
   const names = new Map([...accountList, ...categoryList].map(r => [String(r._id), r.name]))
-  const nameOf = id => id ? names.get(String(id)) ?? '' : ''
+  return { rows, nameOf: id => id ? names.get(String(id)) ?? '' : '' }
+}
+api.get('/transactions/export.xlsx', query(v.exportFilters), async (req, res) => {
+  const { rows, nameOf } = await loadExport(req)
+  const list = []
+  for await (const t of rows) list.push(t)
+  res.set({ 'Content-Type': XLSX_TYPE, 'Content-Disposition': `attachment; filename="transactions-${transactions.todayFor(req.user)}.xlsx"` })
+  res.send(Buffer.from(transactionBook({ rows: list, nameOf, timezone: req.user.timezone })))
+})
+api.get('/transactions/export.csv', query(v.exportFilters), async (req, res) => {
+  const { rows, nameOf } = await loadExport(req)
   res.set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="transactions-${transactions.todayFor(req.user)}.csv"` })
   res.write('\uFEFF' + TRANSACTION_HEADER)
   try {

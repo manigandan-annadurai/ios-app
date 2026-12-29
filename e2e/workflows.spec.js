@@ -36,7 +36,16 @@ test('sign up, add an expense, refresh, edit, filter, export and delete', async 
   await page.getByRole('button', { name: 'Filters' }).click()
   await page.getByLabel('Category').selectOption({ label: 'Dining' })
   await page.getByRole('button', { name: 'Show 1 results' }).click()
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Export CSV' }).click()])
+  const save = async kind => {
+    await page.getByRole('button', { name: 'Export' }).click()
+    const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('dialog', { name: 'Export transactions' }).getByRole('button', { name: kind }).click()])
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    return file
+  }
+  const book = await save(/Excel file/)
+  expect(book.suggestedFilename()).toMatch(/^transactions-.*\.xlsx$/)
+  expect(await readFile(await book.path(), 'latin1')).toContain('=Lunch stall')
+  const download = await save(/CSV file/)
   const csv = await readFile(await download.path(), 'utf8')
   expect(csv.trim().split('\r\n')).toHaveLength(2)
   expect(csv).toContain("'=Lunch stall")

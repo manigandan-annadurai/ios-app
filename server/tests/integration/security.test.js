@@ -39,6 +39,7 @@ test('one owner can never read, change or reference another owner’s records', 
   for (const args of refused) assert.equal((await b.call(...args)).status, 422, args.slice(0, 2).join(' '))
   assert.equal((await b.ok('GET', `/transactions?accountId=${mine.id}`)).count, 0)
   assert.doesNotMatch(await b.ok('GET', '/transactions/export.csv'), /Secret/)
+  assert.doesNotMatch(await b.ok('GET', '/transactions/export.xlsx'), /Secret/)
   assert.equal((await b.overview()).totals.currentPaise, 0)
   assert.equal((await a.accounts()).Mine.balancePaise, R(4990))
 })
@@ -76,6 +77,12 @@ test('filters combine, paginate and match the protected CSV', async () => {
   assert.equal(lines.length, 3)
   assert.match(csv, /"'=HYPERLINK\(""x""\)"/)
   assert.match(csv, /,Out,10\.00,/)
+  const res = await fetch(`${api.origin}/api/v1/transactions/export.xlsx?from=2037-03-10&method=upi`, { headers: { cookie: u.cookie } })
+  assert.match(res.headers.get('content-disposition'), /transactions-2037-03-10\.xlsx/)
+  const book = Buffer.from(await res.arrayBuffer()).toString()
+  assert.match(book, /<t xml:space="preserve">=HYPERLINK\(&quot;x&quot;\)<\/t>/) // text, not a formula
+  assert.match(book, /<f>SUBTOTAL\(109,J2:J3\)<\/f><v>40\.00<\/v>/)
+  assert.doesNotMatch(book, /Tea \(stall\)/)
 })
 
 test('sessions: cookies, CSRF, logout and hashed secrets', async () => {

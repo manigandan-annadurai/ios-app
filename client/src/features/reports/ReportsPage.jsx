@@ -1,15 +1,15 @@
-import { keepPreviousData, useMutation } from '@tanstack/react-query'
-import { ChartNoAxesColumn, Download } from 'lucide-react'
+import { keepPreviousData } from '@tanstack/react-query'
+import { CalendarCheck, ChartNoAxesColumn } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { Button } from '../../components/Button.jsx'
 import { CategoryIcon } from '../../components/CategoryIcon.jsx'
+import { ExportButton } from '../../components/ExportButton.jsx'
 import { Segmented } from '../../components/Field.jsx'
 import { Money } from '../../components/Money.jsx'
 import { Page, Section, useMonth } from '../../components/Page.jsx'
 import { Empty, Loaded } from '../../components/Status.jsx'
-import { api, toQuery } from '../../lib/api.js'
+import { toQuery } from '../../lib/api.js'
 import { formatMonth, formatShortMonth, monthRange } from '../../lib/dates.js'
 import { shortMoney } from '../../lib/money.js'
 import { useApi } from '../../lib/queries.js'
@@ -45,10 +45,9 @@ export function ReportsPage() {
   const [months, setMonths] = useState('6')
   const query = useApi(`/reports${toQuery({ month: month.month, months })}`, { placeholderData: keepPreviousData })
   const { from, to } = monthRange(month.month)
-  const download = useMutation({ mutationFn: () => api.download(`/transactions/export.csv${toQuery({ from, to })}`) })
   return (
-    <Page title="Reports" month={month} actions={<Button look="secondary" icon={Download} pending={download.isPending} onClick={() => download.mutate()}>Export month</Button>}>
-      {download.isError && <p role="alert" className="mb-4 text-sm font-medium text-danger">{download.error.message}</p>}
+    <Page title="Reports" month={month} actions={<ExportButton filters={{ from, to }} />}>
+      <Link to={`/summary${month.live ? '' : `?month=${month.month}`}`} className="mb-6 inline-flex min-h-9 items-center gap-2 font-semibold text-brand hover:underline"><CalendarCheck className="size-5" aria-hidden="true" />{month.live ? 'Last month in one page' : `${formatMonth(month.month)} in one page`}</Link>
       <Loaded query={query}>{data => {
         if (data.trend.every(r => !r.incomePaise && !r.netSpendingPaise && !r.cashFlowPaise)) return <Empty icon={ChartNoAxesColumn} title="Nothing to report yet">Reports build up from the transactions you log. There are none in the {months} months to {formatMonth(data.month)}.</Empty>
         const now = data.trend.at(-1)

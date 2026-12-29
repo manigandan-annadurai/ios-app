@@ -2,7 +2,7 @@ import { AppError } from '@server/http/errors.js'
 import { DEFAULT_CATEGORIES, categoryKey } from '@domain/categories.js'
 import { MIGRATIONS } from './schema.js'
 
-const BOOLEANS = ['archived', 'adjusted', 'skipped', 'hideAmounts']
+const BOOLEANS = ['archived', 'adjusted', 'skipped', 'hideAmounts', 'hasReceipt']
 const INTERNAL = ['idempotencyKey', 'nameKey']
 const clean = row => {
   for (const key of BOOLEANS) if (key in row) row[key] = Boolean(row[key])
@@ -26,7 +26,7 @@ export async function openDatabase(driver) {
     all: async (sql, ...values) => (await driver.all(sql, bind(values))).map(clean),
     get: async (sql, ...values) => (await db.all(sql, ...values))[0] ?? null,
     value: async (sql, ...values) => Object.values((await driver.all(sql, bind(values)))[0] ?? { none: null })[0],
-    raw: sql => driver.all(sql, []), // as stored, for a backup
+    raw: (sql, ...values) => driver.all(sql, bind(values)), // as stored, for a backup
     script: sql => driver.script(sql),
     run: (sql, ...values) => driver.run(sql, bind(values)),
     async insert(table, row) {

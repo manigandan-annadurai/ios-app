@@ -1,9 +1,9 @@
 import { App as Device } from '@capacitor/app'
 import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
-import { IonApp, IonContent, IonLabel, IonPage, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react'
+import { IonApp, IonBadge, IonContent, IonLabel, IonPage, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react'
 import { IonReactRouter } from '@ionic/react-router'
-import { ArrowLeftRight, CalendarClock, ChartNoAxesColumn, ChevronRight, Ellipsis, HandCoins, LayoutDashboard, PieChart, Plus, Settings, Target, Wallet } from 'lucide-react'
+import { ArrowLeftRight, CalendarCheck, CalendarClock, ChartNoAxesColumn, ChevronRight, Ellipsis, HandCoins, LayoutDashboard, PieChart, Plus, Settings, Target, Wallet } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Route } from 'react-router'
 import { BrandMark } from '@app/components/BrandMark.jsx'
@@ -20,8 +20,10 @@ import { OverviewPage } from '@app/features/overview/OverviewPage.jsx'
 import { OwedPage } from '@app/features/owed/OwedPage.jsx'
 import { ReportsPage } from '@app/features/reports/ReportsPage.jsx'
 import { SettingsPage } from '@app/features/settings/SettingsPage.jsx'
+import { SummaryPage } from '@app/features/summary/SummaryPage.jsx'
 import { EntryProvider, useEntry } from '@app/features/transactions/EntryProvider.jsx'
 import { TransactionsPage } from '@app/features/transactions/TransactionsPage.jsx'
+import { useApi } from '@app/lib/queries.js'
 import { useSession } from '@app/lib/session.jsx'
 import { hideSplash } from './device/splash.js'
 import { DeviceSync, isPaying } from './device/useDevice.js'
@@ -31,7 +33,7 @@ import { PayProvider } from './pay/PayProvider.jsx'
 // The browser preview has no app links, so it takes one from the address: /?link=ledgerly://add
 const previewLink = Capacitor.isNativePlatform() ? null : new URLSearchParams(location.search).get('link')
 
-const MORE = [['/accounts', 'Accounts', Wallet], ['/budgets', 'Budgets', PieChart], ['/goals', 'Goals', Target], ['/owed', 'Owed to you', HandCoins], ['/reports', 'Reports', ChartNoAxesColumn], ['/settings', 'Settings', Settings]]
+const MORE = [['/accounts', 'Accounts', Wallet], ['/budgets', 'Budgets', PieChart], ['/goals', 'Goals', Target], ['/owed', 'Owed to you', HandCoins], ['/reports', 'Reports', ChartNoAxesColumn], ['/summary', 'Monthly summary', CalendarCheck], ['/settings', 'Settings', Settings]]
 const MorePage = () => (
   <Page title="More">
     <ul className="stagger divide-y border-y">{MORE.map(([to, text, Icon]) => (
@@ -39,7 +41,7 @@ const MorePage = () => (
     ))}</ul>
   </Page>
 )
-const tab = (name, href, label, Icon) => <IonTabButton tab={name} href={href}><Icon className="size-[22px]" strokeWidth={1.8} aria-hidden="true" /><IonLabel>{label}</IonLabel></IonTabButton>
+const tab = (name, href, label, Icon, late = 0) => <IonTabButton tab={name} href={href}><Icon className="size-[22px]" strokeWidth={1.8} aria-hidden="true" /><IonLabel>{label}</IonLabel>{late > 0 && <IonBadge className="late-badge">{late}<span className="sr-only"> overdue</span></IonBadge>}</IonTabButton>
 // Ionic only renders tab buttons in the bar. This one opens the entry sheet, so it never navigates to its href.
 function AddButton() {
   const openEntry = useEntry()
@@ -59,6 +61,7 @@ function EntryLinks() {
   return null
 }
 function Tabs() {
+  const late = useApi('/bills').data?.obligations.filter(o => o.overdue).length
   return (
     <IonTabs>
       <IonRouterOutlet>
@@ -72,6 +75,7 @@ function Tabs() {
         <Route path="/goals" element={<GoalsPage />} />
         <Route path="/owed" element={<OwedPage />} />
         <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/summary" element={<SummaryPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/overview" replace />} />
       </IonRouterOutlet>
@@ -79,7 +83,7 @@ function Tabs() {
         {tab('overview', '/overview', 'Overview', LayoutDashboard)}
         {tab('transactions', '/transactions', 'Transactions', ArrowLeftRight)}
         <AddButton tab="add" href="/add" />
-        {tab('bills', '/bills', 'Bills', CalendarClock)}
+        {tab('bills', '/bills', 'Bills', CalendarClock, late)}
         {tab('more', '/more', 'More', Ellipsis)}
       </IonTabBar>
     </IonTabs>

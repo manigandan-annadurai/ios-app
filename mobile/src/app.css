@@ -28,3 +28,6 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 .control { font-size: 16px; }
 /* Inner pages have the native back button and swipe instead. */
 [data-web-back] { display: none; }
+
+/* How many bills are overdue, on the Bills tab. */
+ion-tab-button .late-badge { position: absolute; top: 2px; inset-inline-start: calc(50% + 5px); min-width: 18px; padding: 1px 5px; line-height: 16px; border-radius: 9px; --background: #AD382B; --color: #fff; --padding-start: 5px; --padding-end: 5px; font-size: 11px; font-weight: 700; }

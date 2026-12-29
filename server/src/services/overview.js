@@ -1,8 +1,9 @@
-import { monthEnd, monthOf, monthStart } from '../domain/dates.js'
+import { addMonths, monthEnd, monthOf, monthStart } from '../domain/dates.js'
+import { describeMonth } from '../domain/summary.js'
 import { describePosition } from '../domain/views.js'
 import { invalid } from '../http/errors.js'
 import { Transaction } from '../models/index.js'
-import { compareSpending, cumulativeSeries, monthlyTotals, weeklySummary } from './analytics.js'
+import { compareSpending, cumulativeSeries, monthlyTotals, OWN, weeklySummary } from './analytics.js'
 import { accountsWithBalances } from './balances.js'
 import { listBudgets } from './budgets.js'
 import { loadObligations } from './commitments.js'
@@ -37,4 +38,17 @@ export async function loadReport(user, { month: requested, months }) {
   const month = pastOrCurrentMonth(user, requested)
   const [comparison, trend] = await Promise.all([compareSpending(user._id, month, todayFor(user)), monthlyTotals(user._id, month, months)])
   return { month, ...comparison, trend }
+}
+// Only months that have ended, so the comparison is always between two whole months.
+export async function loadSummary(user, requested) {
+  const today = todayFor(user)
+  const month = requested ?? addMonths(monthOf(today), -1)
+  if (month >= monthOf(today)) throw invalid('Choose a month that has ended.', 'month')
+  const userId = user._id
+  const range = { userId, localDate: { $gte: monthStart(month), $lte: monthEnd(month) } }
+  const [comparison, trend, count, [biggest], budgets] = await Promise.all([
+    compareSpending(userId, month, today), monthlyTotals(userId, month, 2), Transaction.countDocuments(range),
+    Transaction.aggregate([{ $match: { ...range, type: 'expense' } }, { $set: { own: OWN } }, { $sort: { own: -1, _id: 1 } }, { $limit: 1 }]), listBudgets(userId, month)
+  ])
+  return describeMonth({ month, trend, comparison, count, budgets: budgets.items, biggest: biggest ? { merchant: biggest.merchant, categoryId: biggest.categoryId, amountPaise: biggest.own, localDate: biggest.localDate } : null })
 }

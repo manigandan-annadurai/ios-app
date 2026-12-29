@@ -17,6 +17,7 @@ import { useMoney, useToday } from '../../lib/session.jsx'
 import { toneOf } from '../../lib/tones.js'
 import { AmountField } from './AmountField.jsx'
 import { CategoryField } from './CategoryField.jsx'
+import { useReceipt } from './receipt.jsx'
 import { SplitFields } from './SplitFields.jsx'
 import { accountOptions, METHODS, options, TYPES } from './labels.js'
 
@@ -68,11 +69,17 @@ function EntryForm({ transaction, preset = {}, open, onClose, onSaved, accounts,
   const fields = ['type', 'amountPaise', 'accountId', 'toAccountId', 'categoryId', 'merchant', 'note', 'method', 'refundOfId', 'shares', 'shareOfId', 'shareId', 'date']
   const form = useApiForm({
     schema, defaultValues: Object.fromEntries(fields.map(f => [f, initial[f] ?? ''])),
-    save: (input, key) => transaction ? api.put(`/transactions/${transaction.id}`, { ...input, version: transaction.version }) : api.post('/transactions', input, key),
+    // A new entry comes first, because the photo belongs to it. Trying again after a failed photo does not add it twice.
+    save: async (input, key) => {
+      if (!transaction) { const added = await api.post('/transactions', input, key); await receipt.save(added.id); return added }
+      await receipt.save(transaction.id)
+      return api.put(`/transactions/${transaction.id}`, { ...input, version: transaction.version })
+    },
     onDone: t => { markSaved(t.id); onSaved(transaction ? 'Transaction updated' : t.type === 'payback' ? `${money(t.amountPaise)} back from ${t.merchant} saved` : `${TYPES[t.type]} of ${money(t.amountPaise)} saved`, transaction ? undefined : { tone: toneOf(t.type), title: `${TYPES[t.type]} saved`, amountPaise: t.amountPaise }) }
   })
   const remove = useSave({ save: () => api.delete(`/transactions/${transaction.id}`), onDone: () => onSaved('Transaction deleted') })
   const [type, amount, categoryId, refundOfId, accountId, toAccountId] = useWatch({ control: form.control, name: ['type', 'amountPaise', 'categoryId', 'refundOfId', 'accountId', 'toAccountId'] })
+  const receipt = useReceipt(transaction, type)
   const payback = type === 'payback'
   const moves = type === 'transfer' || type === 'repayment'
   const tone = toneOf(type)
@@ -117,10 +124,10 @@ function EntryForm({ transaction, preset = {}, open, onClose, onSaved, accounts,
   const typeOptions = options({ ...TYPES, repayment: 'Repay' }).filter(o => o.value !== 'payback' && (o.value !== 'repayment' || cards.length || type === 'repayment') && (o.value !== 'transfer' || liquid.length > 1 || type === 'transfer') && (!transaction?.occurrenceId || o.value === type))
   return (
     <>
-      <Sheet title={transaction ? 'Edit transaction' : 'Add transaction'} onClose={onClose} onSubmit={form.submit} dirty={form.dirty} initialFocus="[name=amountPaise]"
+      <Sheet title={transaction ? 'Edit transaction' : 'Add transaction'} onClose={onClose} onSubmit={form.submit} dirty={form.dirty || receipt.dirty} initialFocus="[name=amountPaise]"
         footer={<>
           {transaction && <Button look="danger" icon={Trash2} onClick={() => setConfirming(true)}>Delete</Button>}
-          <Button type="submit" look="tone" data-tone={tone} className="flex-1" pending={form.pending}>{transaction ? 'Save changes' : `Save ${TYPES[type].toLowerCase()}`}</Button>
+          <Button type="submit" look="tone" data-tone={tone} className="flex-1" pending={form.pending || receipt.pending}>{transaction ? 'Save changes' : `Save ${TYPES[type].toLowerCase()}`}</Button>
         </>}>
         <div className="space-y-5" data-tone={tone}>
           {payback ? <p className="font-semibold">{initial.merchant} paid you back</p> : <Segmented legend="Transaction type" name={typeName} value={type} onChange={changeType} options={typeOptions} />}
@@ -143,6 +150,7 @@ function EntryForm({ transaction, preset = {}, open, onClose, onSaved, accounts,
           </>}
           <TextField form={form} name="date" type="date" label="Date" inputProps={{ max: today }} />
           <div onFocus={() => setKeypad(false)}><TextField form={form} name="note" label="Note" optional /></div>
+          {receipt.field}
           {transaction?.type === 'expense' && (
             <Button look="secondary" icon={Undo2} onClick={() => open({ preset: { type: 'refund', refundOfId: transaction.id, categoryId: transaction.categoryId, accountId: transaction.accountId, merchant: transaction.merchant, method: transaction.method } })}>Record a refund</Button>
           )}

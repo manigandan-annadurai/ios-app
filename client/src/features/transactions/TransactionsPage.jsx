@@ -1,13 +1,13 @@
 import { keepPreviousData } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, Download, ReceiptText, Search, SearchX, SlidersHorizontal, X } from 'lucide-react'
+import { ChevronLeft, ChevronRight, ReceiptText, Search, SearchX, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { useMutation } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router'
 import { Button, IconButton } from '../../components/Button.jsx'
+import { ExportButton } from '../../components/ExportButton.jsx'
 import { Page } from '../../components/Page.jsx'
 import { Sheet } from '../../components/Sheet.jsx'
 import { Empty, Loaded, LoadingRows } from '../../components/Status.jsx'
-import { api, toQuery } from '../../lib/api.js'
+import { toQuery } from '../../lib/api.js'
 import { formatFullDate, monthOf, monthRange, shiftMonth } from '../../lib/dates.js'
 import { useApi, useNames } from '../../lib/queries.js'
 import { useToday } from '../../lib/session.jsx'
@@ -67,7 +67,6 @@ export function TransactionsPage() {
   // A link can change the search while this page stays open, so the box follows the address.
   useEffect(() => { setText(old => old.trim() === (filters.q ?? '') ? old : filters.q ?? '') }, [filters.q])
   const query = useApi(`/transactions${toQuery({ ...filters, page })}`, { placeholderData: keepPreviousData })
-  const download = useMutation({ mutationFn: () => api.download(`/transactions/export.csv${toQuery(filters)}`) })
 
   const range = filters.from && filters.to ? (filters.from === filters.to ? formatFullDate(filters.from) : `${formatFullDate(filters.from)} to ${formatFullDate(filters.to)}`) : filters.from ? `From ${formatFullDate(filters.from)}` : filters.to ? `Until ${formatFullDate(filters.to)}` : null
   const chips = [
@@ -80,7 +79,7 @@ export function TransactionsPage() {
   const goTo = (e, next) => { setParams(old => { const p = new URLSearchParams(old); p.set('page', next); return p }); e.currentTarget.closest('main').scrollIntoView() }
 
   return (
-    <Page title="Transactions" titleAction={<Button look="secondary" size="sm" icon={Download} aria-label="Export CSV" pending={download.isPending} disabled={!query.data?.count} onClick={() => download.mutate()}>Export</Button>}>
+    <Page title="Transactions" titleAction={<ExportButton size="sm" filters={filters} disabled={!query.data?.count} />}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-0 flex-1 basis-56 md:max-w-md">
           <Search className="pointer-events-none absolute top-3 left-3.5 size-5 text-muted" aria-hidden="true" />
@@ -88,7 +87,6 @@ export function TransactionsPage() {
         </div>
         <Button look="secondary" icon={SlidersHorizontal} onClick={() => setOpen(true)}>Filters</Button>
       </div>
-      {download.isError && <p role="alert" className="mt-3 text-sm font-medium text-danger">{download.error.message}</p>}
       <div role="group" aria-label="Show" className="mt-4 flex flex-wrap gap-2">{QUICK.map(([types, label, colour]) => <button key={label} type="button" className="chip max-[389px]:px-2.5" aria-pressed={(filters.types ?? '') === types} onClick={() => set({ types })}>{colour && <span className="size-2.5 rounded-full" style={{ background: colour }} aria-hidden="true" />}{label}</button>)}</div>
       {chips.length > 0 && (
         <ul aria-label="Active filters" className="mt-4 flex flex-wrap items-center gap-2">

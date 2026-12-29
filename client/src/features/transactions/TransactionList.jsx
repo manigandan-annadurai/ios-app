@@ -1,3 +1,4 @@
+import { Paperclip } from 'lucide-react'
 import { Glyph as Disc } from '../../components/Glyph.jsx'
 import { Money, SignedMoney } from '../../components/Money.jsx'
 import { formatDate, formatDay } from '../../lib/dates.js'
@@ -8,6 +9,7 @@ import { useEntry } from './EntryProvider.jsx'
 import { describe, METHODS, TYPES } from './labels.js'
 
 const Glyph = ({ t, names }) => <Disc name={names.category(t.categoryId)?.icon} type={t.type} colour={t.categoryId ? categoryColour(t.categoryId, names.categories) : `var(--${toneOf(t.type)})`} />
+const Clip = ({ t }) => t.hasReceipt ? <span className="ml-1.5 inline-block align-[-2px] text-muted"><Paperclip className="size-3.5" aria-hidden="true" /><span className="sr-only">, has a receipt</span></span> : null
 const WAY = { in: 1, out: -1, move: 0 }
 // What came in minus what went out. Moves between your own accounts do not count.
 function DayTotal({ rows }) {
@@ -40,7 +42,7 @@ export function TransactionList({ items, showYear, before, after }) {
             return (
               <tr key={t.id} data-tone={toneOf(t.type)} className={`${isJustSaved(t.id) ? 'just-saved' : ''} row-hover relative border-b [&>td]:truncate [&>td]:py-3 [&>td]:pr-4`}>
                 <td className="text-muted">{formatDate(t.localDate)}{showYear && ` ’${t.localDate.slice(2, 4)}`}</td>
-                <td><button type="button" onClick={() => edit(t)} aria-label={`Edit ${title}, ${formatDate(t.localDate)}`} className="flex max-w-full items-center gap-3 text-left font-semibold after:absolute after:inset-0"><Glyph t={t} names={names} /><span className="truncate">{title}</span></button></td>
+                <td><button type="button" onClick={() => edit(t)} aria-label={`Edit ${title}, ${formatDate(t.localDate)}`} className="flex max-w-full items-center gap-3 text-left font-semibold after:absolute after:inset-0"><Glyph t={t} names={names} /><span className="truncate">{title}<Clip t={t} /></span></button></td>
                 <td className="text-muted">{moves ? TYPES[t.type] : sub}</td>
                 <td className="text-muted">{moves ? sub : names.account(t.accountId)?.name}</td>
                 <td className="hidden text-muted lg:table-cell">{moves ? '' : METHODS[t.method]}</td>
@@ -62,7 +64,7 @@ export function TransactionList({ items, showYear, before, after }) {
                   <li key={t.id} data-tone={toneOf(t.type)} className={isJustSaved(t.id) ? 'just-saved' : ''}>
                     <button type="button" onClick={() => edit(t)} className="flex w-full items-center gap-3 py-3 text-left">
                       <Glyph t={t} names={names} />
-                      <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{title}</span><span className="block truncate text-sm text-muted">{['transfer', 'repayment'].includes(t.type) ? sub : [sub !== title && sub, account].filter(Boolean).join(', ')}</span></span>
+                      <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{title}<Clip t={t} /></span><span className="block truncate text-sm text-muted">{['transfer', 'repayment'].includes(t.type) ? sub : [sub !== title && sub, account].filter(Boolean).join(', ')}</span></span>
                       <Amount t={t} />
                     </button>
                   </li>

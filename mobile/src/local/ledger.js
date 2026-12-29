@@ -1,4 +1,5 @@
 import { categoryKey, ONBOARDING_CATEGORY } from '@domain/categories.js'
+import { transactionBook, XLSX_TYPE } from '@domain/book.js'
 import { TRANSACTION_HEADER, transactionRow } from '@domain/csv.js'
 import { addMonths, dateInMonth, localDate, monthOf, toInstant } from '@domain/dates.js'
 import { isLiquid } from '@domain/ledger.js'
@@ -12,7 +13,7 @@ import { ensureOccurrences } from './planning.js'
 export const clock = { now: () => new Date() }
 export const profile = db => db.get('SELECT * FROM profile WHERE id = 1')
 export const today = async db => localDate(clock.now(), (await profile(db)).timezone)
-export const publicUser = p => ({ id: 'device', name: p.name, timezone: p.timezone, currency: p.currency, paydayDay: p.paydayDay, theme: p.theme, hideAmounts: p.hideAmounts, onboarded: Boolean(p.onboardedAt) })
+export const publicUser = p => ({ id: 'device', name: p.name, timezone: p.timezone, currency: p.currency, paydayDay: p.paydayDay, theme: p.theme, hideAmounts: p.hideAmounts, onboarded: Boolean(p.onboardedAt), since: p.onboardedAt?.slice(0, 10) ?? null })
 export const updateProfile = async (db, changes) => { await db.update('profile', 1, changes); return publicUser(await profile(db)) }
 
 const isDuplicate = err => /unique/i.test(`${err?.message} ${err?.code}`)
@@ -212,24 +213,39 @@ function where(f) {
   }
   return [parts.join(' AND '), values]
 }
+export const HAS_RECEIPT = 'EXISTS (SELECT 1 FROM receipts r WHERE r.transactionId = t.id) AS hasReceipt'
 const ORDER = 'ORDER BY t.localDate DESC, t.occurredAt DESC, t.id DESC'
 export async function listTransactions(db, { page, limit, ...filters }) {
   const [clause, values] = where(filters)
-  const items = (await db.all(`SELECT t.* FROM transactions t WHERE ${clause} ${ORDER} LIMIT ? OFFSET ?`, ...values, limit, (page - 1) * limit)).map(hide)
+  const items = (await db.all(`SELECT t.*, ${HAS_RECEIPT} FROM transactions t WHERE ${clause} ${ORDER} LIMIT ? OFFSET ?`, ...values, limit, (page - 1) * limit)).map(hide)
   const groups = await db.all(`SELECT t.type AS type, COUNT(*) AS count, SUM(t.amountPaise - t.sharedPaise) AS total FROM transactions t WHERE ${clause} GROUP BY t.type`, ...values)
   const of = type => groups.find(g => g.type === type)?.total ?? 0
   const count = groups.reduce((n, g) => n + g.count, 0)
   return { items, page, limit, count, pages: Math.max(1, Math.ceil(count / limit)), netSpendingPaise: of('expense') - of('refund'), incomePaise: of('income') }
 }
-export async function exportTransactions(db, filters) {
+async function exportRows(db, filters) {
   const [clause, values] = where(filters)
   const names = new Map([...await db.all('SELECT id, name FROM accounts'), ...await db.all('SELECT id, name FROM categories')].map(r => [r.id, r.name]))
-  const { timezone } = await profile(db)
-  const rows = await db.all(`SELECT t.* FROM transactions t WHERE ${clause} ${ORDER}`, ...values)
-  return { name: `transactions-${await today(db)}.csv`, text: '\uFEFF' + TRANSACTION_HEADER + rows.map(t => transactionRow(t, id => names.get(id) ?? '', timezone)).join('') }
+  return { rows: await db.all(`SELECT t.* FROM transactions t WHERE ${clause} ${ORDER}`, ...values), nameOf: id => names.get(id) ?? '', timezone: (await profile(db)).timezone }
 }
+export async function exportTransactions(db, filters) {
+  const { rows, nameOf, timezone } = await exportRows(db, filters)
+  return { name: `transactions-${await today(db)}.csv`, type: 'text/csv', text: '\uFEFF' + TRANSACTION_HEADER + rows.map(t => transactionRow(t, nameOf, timezone)).join('') }
+}
+export const exportBook = async (db, filters) => ({ name: `transactions-${await today(db)}.xlsx`, type: XLSX_TYPE, bytes: transactionBook(await exportRows(db, filters)) })
 export const entryDefaults = async db => describeDefaults(await db.all(`SELECT accountId, categoryId, method, merchant FROM transactions WHERE type = 'expense' ORDER BY createdAt DESC, id DESC LIMIT 500`))
 export async function loadOwed(db) {
   const expenses = await db.all('SELECT id, shares, merchant, categoryId, localDate FROM transactions WHERE sharedPaise > 0 ORDER BY localDate, id')
   return describeOwed({ expenses, paidOf: await paidBack(db) })
 }
+
+// One photo for each transaction, kept as a small JPEG in the database so a backup and a deletion take it along.
+export const MAX_RECEIPT = 1_000_000
+export const isReceipt = image => typeof image === 'string' && image.length <= MAX_RECEIPT && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+=*$/.test(image)
+export const getReceipt = (db, id) => db.get('SELECT image FROM receipts WHERE transactionId = ?', id)
+export async function saveReceipt(db, id, { image }) {
+  await getTransaction(db, id)
+  if (!isReceipt(image)) throw invalid('This photo cannot be saved. Choose another one.', 'image')
+  await db.run('INSERT OR REPLACE INTO receipts (transactionId, image) VALUES (?, ?)', id, image)
+}
+export const deleteReceipt = (db, id) => db.run('DELETE FROM receipts WHERE transactionId = ?', id)

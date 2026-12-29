@@ -9,6 +9,9 @@ async function check() {
   const start = await take()
   // Enough rows to need more than one statement.
   for (let i = 0; i < 200; i++) await api.post('/goals', { name: `Goal ${i}`, targetPaise: 100 + i, targetDate: null, note: 'Café ☕ "quoted"' })
+  // Photos of a real size, on the transactions that are there.
+  const { items } = await api.get('/transactions')
+  for (const t of items.slice(0, 3)) await api.put(`/transactions/${t.id}/receipt`, { image: `data:image/jpeg;base64,${'/9j/4AAQ'.repeat(32_000)}` })
   const full = await take()
   await api.post('/goals', { name: 'Added later', targetPaise: 100, targetDate: null, note: '' })
   await restore(full)
@@ -22,7 +25,7 @@ async function check() {
   }
   await restore(start)
   same(await take(), start, 'The first records did not come back.')
-  return `ok, ${full.counts.goals} goals, ${start.counts.transactions} transactions, ${start.counts.categories} categories`
+  return `ok, ${full.counts.goals} goals, ${full.counts.receipts} photos, ${start.counts.transactions} transactions, ${start.counts.categories} categories`
 }
 export async function runBackupCheck() {
   const data = await check().catch(err => `failed: ${err.message}`)

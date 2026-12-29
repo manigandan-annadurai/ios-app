@@ -286,6 +286,31 @@ test('a bank keeps its UPI ID until it is changed on purpose', async () => {
   await u.ok('PUT', `/accounts/${bank.id}`, { ...details, upiId: null })
   assert.equal(await saved(), null)
 })
+
+test('the month summary compares two finished months and counts only your share', async () => {
+  const u = await newUser()
+  const bank = await u.account('Bank', 'savings', R(50000))
+  const spend = (name, amount, date, more) => u.post({ type: 'expense', amountPaise: R(amount), accountId: bank.id, categoryId: u.cat(name), date, ...more })
+  const pay = (amount, date) => u.post({ type: 'income', amountPaise: R(amount), accountId: bank.id, categoryId: u.cat('Salary'), date })
+  let s = await u.ok('GET', '/summary')
+  assert.deepEqual([s.month, s.count, s.biggest, s.previous.recorded, s.categories], ['2037-02', 0, null, false, []])
+  await pay(40000, '2037-01-31')
+  await spend('Dining', 1000, '2037-01-10')
+  await pay(42000, '2037-02-28')
+  const big = await spend('Dining', 3000, '2037-02-05', { merchant: 'Party', shares: [{ name: 'Asha', amountPaise: R(1000) }] })
+  await u.post({ type: 'refund', amountPaise: R(500), accountId: bank.id, categoryId: u.cat('Dining'), refundOfId: big.id, date: '2037-02-06' })
+  for (const [i, name] of ['Groceries', 'Transport', 'Shopping', 'Utilities', 'Health'].entries()) await spend(name, 100 + i, '2037-02-07')
+  await spend('Dining', 9999, '2037-03-01') // this month is not over
+  await u.ok('PUT', '/budgets', { month: '2037-02', categoryId: u.cat('Dining'), limitPaise: R(1200) })
+  await u.ok('PUT', '/budgets', { month: '2037-02', categoryId: u.cat('Groceries'), limitPaise: R(1200) })
+  s = await u.ok('GET', '/summary?month=2037-02')
+  assert.deepEqual([s.incomePaise, s.spentPaise, s.keptPaise, s.count], [R(42000), R(2010), R(39990), 8])
+  assert.deepEqual(s.previous, { month: '2037-01', recorded: true, incomePaise: R(40000), spentPaise: R(1000), keptPaise: R(39000) })
+  assert.deepEqual([s.categories.length, s.categories[0].name, s.categories[0].currentPaise, s.categories[0].previousPaise, s.otherCount, s.otherPaise], [5, 'Dining', R(1500), R(1000), 1, R(100)])
+  assert.deepEqual([s.biggest.merchant, s.biggest.amountPaise, s.biggest.localDate], ['Party', R(2000), '2037-02-05'])
+  assert.deepEqual([s.budgets, s.perDayPaise], [{ total: 2, kept: 1 }, Math.round(R(2010) / 28)])
+  for (const month of ['2037-03', '2037-04']) assert.equal((await u.call('GET', `/summary?month=${month}`)).status, 422)
+})
 }
 
 // Shortcuts over { call, ok }, whichever backend answers.

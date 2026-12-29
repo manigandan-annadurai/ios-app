@@ -3,10 +3,11 @@ import { isLiquid } from '@domain/ledger.js'
 import { formatInr } from '@domain/money.js'
 import { comparisonPeriod, compareCategories, cumulative } from '@domain/period.js'
 import { schedule } from '@domain/recurrence.js'
+import { describeMonth } from '@domain/summary.js'
 import { describeBudgets, describeGoal, describeObligations, describePosition, describeSchedule, heldIn, isIncoming } from '@domain/views.js'
 import { describeDays, describeWeek, weekPeriods } from '@domain/week.js'
 import { conflict, invalid, notFound } from '@server/http/errors.js'
-import { createOnce, createTransaction, currentStatements, listAccounts, loadOwed, profile, today } from './ledger.js'
+import { createOnce, createTransaction, currentStatements, HAS_RECEIPT, listAccounts, loadOwed, profile, today } from './ledger.js'
 import { newId } from './database.js'
 
 // Commitments and their dates
@@ -162,7 +163,7 @@ export async function loadOverview(db, requested) {
   const { period } = comparison
   const [monthTotals] = await monthlyTotals(db, month, 1)
   const { obligations } = await loadBills(db)
-  const recent = await db.all('SELECT * FROM transactions WHERE localDate BETWEEN ? AND ? ORDER BY localDate DESC, occurredAt DESC, id DESC LIMIT 8', monthStart(month), monthEnd(month))
+  const recent = await db.all(`SELECT t.*, ${HAS_RECEIPT} FROM transactions t WHERE localDate BETWEEN ? AND ? ORDER BY localDate DESC, occurredAt DESC, id DESC LIMIT 8`, monthStart(month), monthEnd(month))
   return {
     month, ...comparison, monthTotals, recent: recent.map(({ requestHash, ...t }) => t),
     position: describePosition({ today: await today(db), paydayDay: (await profile(db)).paydayDay, accounts: await listAccounts(db), obligations }),
@@ -174,6 +175,19 @@ export async function loadOverview(db, requested) {
 export async function loadReport(db, { month: requested, months }) {
   const month = await pastOrCurrentMonth(db, requested)
   return { month, ...await compareSpending(db, month), trend: await monthlyTotals(db, month, months) }
+}
+
+// Only months that have ended, so the comparison is always between two whole months.
+export async function loadSummary(db, requested) {
+  const current = monthOf(await today(db))
+  const month = requested ?? addMonths(current, -1)
+  if (month >= current) throw invalid('Choose a month that has ended.', 'month')
+  const range = [monthStart(month), monthEnd(month)]
+  return describeMonth({
+    month, comparison: await compareSpending(db, month), trend: await monthlyTotals(db, month, 2), budgets: (await listBudgets(db, month)).items,
+    count: await db.value('SELECT COUNT(*) FROM transactions WHERE localDate BETWEEN ? AND ?', ...range),
+    biggest: await db.get(`SELECT merchant, categoryId, amountPaise - sharedPaise AS amountPaise, localDate FROM transactions WHERE type = 'expense' AND localDate BETWEEN ? AND ? ORDER BY amountPaise - sharedPaise DESC, id LIMIT 1`, ...range)
+  })
 }
 
 // Budgets

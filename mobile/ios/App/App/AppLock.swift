@@ -42,8 +42,14 @@ final class AppLock: NSObject {
         if !locked { tellWaiting() }
     }
 
-    private func tellWaiting() {
-        guard !waiting.isEmpty else { return }
+    /// iOS keeps its Face ID box on screen for a moment after the answer, and the app only becomes active when it is gone.
+    /// Waiting for that keeps the box from covering the animation. After two seconds it goes on anyway.
+    private func tellWaiting(tries: Int = 0) {
+        guard !waiting.isEmpty, !locked else { return }
+        if UIApplication.shared.applicationState != .active, tries < 20 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { self.tellWaiting(tries: tries + 1) }
+            return
+        }
         opened = true
         let list = waiting
         waiting = []
