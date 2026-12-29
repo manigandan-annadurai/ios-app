@@ -118,6 +118,6 @@ npm run test:e2e:ios
 
 The app was first called Ledgerly. That word is still used where nobody sees it: the app identifier, the `ledgerly://` link, file names and the database name. Changing the identifier would make iOS treat it as a different app with no data.
 
-To change the visible name again, edit `client/src/config/brand.js`, the titles in `client/index.html` and `mobile/index.html`, and `appName` in `mobile/capacitor.config.json`. Change the display name in both `Info.plist` files and the few sentences in the Swift files and `mobile/src/device`. Then run `node mobile/scripts/splash.js` to redraw the icon and splash screen.
+To change the visible name again, edit `client/src/config/brand.js`, the titles in `client/index.html` and `mobile/index.html`, and `appName` in `mobile/capacitor.config.json`. Change the display name in both `Info.plist` files and the few sentences in the Swift files and `mobile/src/device`. Then run `node mobile/scripts/splash.js` to redraw the icon and splash screen. The ring in `mobile/index.html` and `AppLock.swift` is drawn in code so that it can move. If you change `mark`, change it there too.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the money rules and security design.

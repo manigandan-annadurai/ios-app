@@ -80,14 +80,13 @@ export function TransactionsPage() {
   const goTo = (e, next) => { setParams(old => { const p = new URLSearchParams(old); p.set('page', next); return p }); e.currentTarget.closest('main').scrollIntoView() }
 
   return (
-    <Page title="Transactions">
+    <Page title="Transactions" titleAction={<Button look="secondary" size="sm" icon={Download} aria-label="Export CSV" pending={download.isPending} disabled={!query.data?.count} onClick={() => download.mutate()}>Export</Button>}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-0 flex-1 basis-56 md:max-w-md">
           <Search className="pointer-events-none absolute top-3 left-3.5 size-5 text-muted" aria-hidden="true" />
           <input type="search" aria-label="Search merchants, notes and categories" placeholder="Search merchant, note, category" className="control pl-11" value={text} maxLength={80} onChange={e => setText(e.target.value)} />
         </div>
         <Button look="secondary" icon={SlidersHorizontal} onClick={() => setOpen(true)}>Filters</Button>
-        <Button look="secondary" icon={Download} pending={download.isPending} disabled={!query.data?.count} onClick={() => download.mutate()}>Export CSV</Button>
       </div>
       {download.isError && <p role="alert" className="mt-3 text-sm font-medium text-danger">{download.error.message}</p>}
       <div role="group" aria-label="Show" className="mt-4 flex flex-wrap gap-2">{QUICK.map(([types, label, colour]) => <button key={label} type="button" className="chip max-[389px]:px-2.5" aria-pressed={(filters.types ?? '') === types} onClick={() => set({ types })}>{colour && <span className="size-2.5 rounded-full" style={{ background: colour }} aria-hidden="true" />}{label}</button>)}</div>

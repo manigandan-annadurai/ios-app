@@ -7,24 +7,31 @@
     <link rel="icon" href="data:," />
     <title>MG Wallet</title>
     <!-- Continues the iOS launch screen, at the same positions, until the first screen is ready.
-         Then it opens just under the middle line: the mark goes up and the name goes down. -->
+         Then the ring draws itself around the M and grows until the app shows through it.
+         --reach is how far the opening has to go to clear the corners, and --grow the same for the ring. splash.js sets both. -->
     <style>
-      #splash { position: fixed; inset: 0; z-index: 9999; overflow: hidden; pointer-events: none; }
-      #splash div { position: absolute; inset: 0; background: #10483d; transition: transform 480ms cubic-bezier(0.7, 0, 0.2, 1); }
-      #splash div:first-child { clip-path: inset(0 0 calc(50% - 9px) 0); }
-      #splash div:last-child { clip-path: inset(calc(50% + 8px) 0 0 0); }
-      #splash.done div:first-child { transform: translateY(-53%); }
-      #splash.done div:last-child { transform: translateY(51%); }
-      #splash div::before, #splash div::after { content: ''; position: absolute; background: rgb(197 244 216 / 0.25); }
-      #splash div::before { left: 55.5px; top: 0; width: 1px; height: 100%; }
-      #splash div::after { left: 0; top: calc(50% - 0.5px); width: 100%; height: 1px; }
-      #splash img { position: absolute; z-index: 1; left: 44px; top: calc(50% - 104px); width: 300px; height: 260px; }
-      @media (prefers-reduced-motion: reduce) { #splash div { transition: none; } }
+      @property --hole { syntax: '<length>'; inherits: false; initial-value: 0px; }
+      #splash { --reach: 1100px; --grow: 19.3; position: fixed; inset: 0; z-index: 9999; overflow: hidden; pointer-events: none; }
+      #splash .back { position: absolute; inset: 0; background: linear-gradient(to bottom right, #14574a, #0a2b25); }
+      #splash svg { position: absolute; left: calc(50% - 100px); top: calc(50% - 190px); width: 200px; height: 200px; overflow: visible; fill: none; stroke-width: 88; }
+      #splash path { stroke-dasharray: 1 2; stroke-dashoffset: 1; visibility: hidden; }
+      #splash img { position: absolute; left: calc(50% - 150px); top: calc(50% - 190px); width: 300px; height: 330px; }
+      #splash.done path { visibility: visible; animation: splash-draw 240ms linear both; }
+      #splash.done path:nth-child(2) { animation-delay: 210ms; animation-duration: 180ms; }
+      #splash.done path:nth-child(3) { animation-delay: 370ms; animation-duration: 230ms; }
+      #splash.done img { animation: splash-fade 160ms ease-in 680ms both; }
+      #splash.done svg { animation: splash-grow 480ms cubic-bezier(0.6, 0, 0.3, 1) 740ms both; }
+      #splash.done .back { -webkit-mask: radial-gradient(circle at 50% calc(50% - 90px), transparent var(--hole), #000 calc(var(--hole) + 1px)); mask: radial-gradient(circle at 50% calc(50% - 90px), transparent var(--hole), #000 calc(var(--hole) + 1px)); animation: splash-open 480ms cubic-bezier(0.6, 0, 0.3, 1) 740ms both; }
+      @keyframes splash-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+      @keyframes splash-fade { to { opacity: 0; } }
+      @keyframes splash-grow { to { transform: scale(var(--grow)); } }
+      @keyframes splash-open { from { --hole: 0px; } to { --hole: var(--reach); } }
+      @media (prefers-reduced-motion: reduce) { #splash.done, #splash.done * { animation: none; visibility: hidden; } }
     </style>
   </head>
   <body>
     <div id="root"></div>
-    <div id="splash" aria-hidden="true"><div><img src="/splash-art.png" alt="" /></div><div><img src="/splash-art.png" alt="" /></div></div>
+    <div id="splash" aria-hidden="true"><div class="back"></div><svg viewBox="0 0 1024 1024"><path pathLength="1" stroke="#c5f4d8" d="M640 512H850A338 338 0 0 1 451.8 844.6" /><path pathLength="1" stroke="#f2c14e" d="M412.4 835A338 338 0 0 1 181.3 442.1" /><path pathLength="1" stroke="#ff9c88" d="M192.1 403A338 338 0 0 1 731.8 255.2" /></svg><img src="/launch-art.png" alt="" /></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

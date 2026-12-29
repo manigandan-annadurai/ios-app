@@ -331,7 +331,10 @@ for (const scheme of ['light', 'dark']) {
     await expect(splash.locator('img').first()).toBeVisible()
     await expect.poll(() => splash.locator('img').first().evaluate(i => i.naturalWidth)).toBe(900)
     await page.screenshot({ path: `../test-results/shots-ios/splash-${scheme}.png` })
+    // Before the app is ready only the M and a faint track show, as in the iPhone's launch picture.
+    await expect(splash.locator('path').first()).toBeHidden()
     release()
+    await expect(splash).toHaveClass('done')
     await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible()
     await expect(splash).toHaveCount(0)
     expect(problems).toEqual([])

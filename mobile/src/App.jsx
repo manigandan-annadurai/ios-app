@@ -4,7 +4,7 @@ import { StatusBar, Style } from '@capacitor/status-bar'
 import { IonApp, IonContent, IonLabel, IonPage, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react'
 import { IonReactRouter } from '@ionic/react-router'
 import { ArrowLeftRight, CalendarClock, ChartNoAxesColumn, ChevronRight, Ellipsis, HandCoins, LayoutDashboard, PieChart, Plus, Settings, Target, Wallet } from 'lucide-react'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, Route } from 'react-router'
 import { BrandMark } from '@app/components/BrandMark.jsx'
 import { Page } from '@app/components/Page.jsx'
@@ -89,17 +89,18 @@ const Plain = ({ children }) => <IonPage><IonContent><div className="pt-(--ion-s
 export function App() {
   const { user, status, error, retry } = useSession()
   const ready = Boolean(user) || status === 'error'
-  useEffect(() => { if (ready) requestAnimationFrame(hideSplash) }, [ready])
+  const [opened, setOpened] = useState(false)
+  useEffect(() => { if (ready) requestAnimationFrame(() => hideSplash().then(() => setOpened(true))) }, [ready])
   // Status bar text follows the app's theme, which can differ from the phone's.
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
-    if (!ready) return // light text stays while the green splash is up
+    if (!opened) return // light text stays while the green splash is up
     const update = () => StatusBar.setStyle({ style: document.documentElement.dataset.theme === 'dark' ? Style.Dark : Style.Light })
     update()
     const observer = new MutationObserver(update)
     observer.observe(document.documentElement, { attributeFilter: ['data-theme'] })
     return () => observer.disconnect()
-  }, [ready])
+  }, [opened])
   return (
     <IonApp>
       <ToastProvider>

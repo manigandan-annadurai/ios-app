@@ -15,38 +15,25 @@
                         <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="Sp1-ne-001">
-                                <rect key="frame" x="55.5" y="0.0" width="1" height="667"/>
-                                <color key="backgroundColor" red="0.77254901960784317" green="0.95686274509803926" blue="0.84705882352941175" alpha="0.25" colorSpace="custom" customColorSpace="sRGB"/>
-                                <constraints>
-                                    <constraint firstAttribute="width" constant="1" id="Sp1-cw-001"/>
-                                </constraints>
-                            </view>
-                            <view contentMode="scaleToFill" translatesAutoresizingMaskIntoConstraints="NO" id="Ba5-e0-002">
-                                <rect key="frame" x="0.0" y="333" width="375" height="1"/>
-                                <color key="backgroundColor" red="0.77254901960784317" green="0.95686274509803926" blue="0.84705882352941175" alpha="0.25" colorSpace="custom" customColorSpace="sRGB"/>
-                                <constraints>
-                                    <constraint firstAttribute="height" constant="1" id="Ba5-ch-002"/>
-                                </constraints>
-                            </view>
-                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="SplashArt" translatesAutoresizingMaskIntoConstraints="NO" id="Ar7-00-003">
-                                <rect key="frame" x="44" y="229.5" width="300" height="260"/>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchBack" translatesAutoresizingMaskIntoConstraints="NO" id="Ba5-e0-002">
+                                <rect key="frame" x="0.0" y="0.0" width="375" height="667"/>
+                            </imageView>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleToFill" image="LaunchArt" translatesAutoresizingMaskIntoConstraints="NO" id="Ar7-00-003">
+                                <rect key="frame" x="37.5" y="143.5" width="300" height="330"/>
                                 <constraints>
                                     <constraint firstAttribute="width" constant="300" id="Ar7-cw-003"/>
-                                    <constraint firstAttribute="height" constant="260" id="Ar7-ch-003"/>
+                                    <constraint firstAttribute="height" constant="330" id="Ar7-ch-003"/>
                                 </constraints>
                             </imageView>
                         </subviews>
                         <color key="backgroundColor" red="0.062745098039215685" green="0.28235294117647058" blue="0.23921568627450981" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
-                            <constraint firstItem="Ar7-00-003" firstAttribute="leading" secondItem="snD-IY-ifK" secondAttribute="leading" constant="44" id="Co1-aa-011"/>
-                            <constraint firstItem="Ar7-00-003" firstAttribute="top" secondItem="Ba5-e0-002" secondAttribute="centerY" constant="-104" id="Co1-aa-012"/>
-                            <constraint firstItem="Ba5-e0-002" firstAttribute="centerY" secondItem="snD-IY-ifK" secondAttribute="centerY" id="Co1-aa-013"/>
-                            <constraint firstItem="Ba5-e0-002" firstAttribute="leading" secondItem="snD-IY-ifK" secondAttribute="leading" id="Co1-aa-014"/>
-                            <constraint firstAttribute="trailing" secondItem="Ba5-e0-002" secondAttribute="trailing" id="Co1-aa-015"/>
-                            <constraint firstItem="Sp1-ne-001" firstAttribute="top" secondItem="snD-IY-ifK" secondAttribute="top" id="Co1-aa-016"/>
-                            <constraint firstAttribute="bottom" secondItem="Sp1-ne-001" secondAttribute="bottom" id="Co1-aa-017"/>
-                            <constraint firstItem="Sp1-ne-001" firstAttribute="centerX" secondItem="snD-IY-ifK" secondAttribute="leading" constant="56" id="Co1-aa-018"/>
+                            <constraint firstItem="Ba5-e0-002" firstAttribute="leading" secondItem="snD-IY-ifK" secondAttribute="leading" id="Co1-aa-011"/>
+                            <constraint firstAttribute="trailing" secondItem="Ba5-e0-002" secondAttribute="trailing" id="Co1-aa-012"/>
+                            <constraint firstItem="Ba5-e0-002" firstAttribute="top" secondItem="snD-IY-ifK" secondAttribute="top" id="Co1-aa-013"/>
+                            <constraint firstAttribute="bottom" secondItem="Ba5-e0-002" secondAttribute="bottom" id="Co1-aa-014"/>
+                            <constraint firstItem="Ar7-00-003" firstAttribute="centerX" secondItem="snD-IY-ifK" secondAttribute="centerX" id="Co1-aa-015"/>
+                            <constraint firstItem="Ar7-00-003" firstAttribute="centerY" secondItem="snD-IY-ifK" secondAttribute="centerY" constant="-25" id="Co1-aa-016"/>
                         </constraints>
                     </view>
                 </viewController>
@@ -56,6 +43,7 @@
         </scene>
     </scenes>
     <resources>
-        <image name="SplashArt" width="300" height="260"/>
+        <image name="LaunchArt" width="300" height="330"/>
+        <image name="LaunchBack" width="512" height="512"/>
     </resources>
 </document>
