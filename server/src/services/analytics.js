@@ -1,6 +1,6 @@
 import { addMonths, monthEnd, monthStart } from '../domain/dates.js'
 import { comparisonPeriod, compareCategories, cumulative } from '../domain/period.js'
-import { describeWeek, weekPeriods } from '../domain/week.js'
+import { describeDays, describeWeek, weekPeriods } from '../domain/week.js'
 import { Account, Category, Transaction } from '../models/index.js'
 
 // What people owe you for a shared expense is left out. Only expenses have a shared part.
@@ -29,7 +29,8 @@ export async function weeklySummary(userId, today) {
   const categories = await Category.find({ userId }).lean()
   const of = async (period, live) => describeWeek({ period, live, categories, now: await spendingByCategory(userId, period.from, period.to), before: await spendingByCategory(userId, period.previousFrom, period.previousTo) })
   const { current, last } = weekPeriods(today)
-  return { current: await of(current, true), last: await of(last, false) }
+  const [now, before] = await Promise.all([spendingByDay(userId, current.from, current.to), spendingByDay(userId, last.from, last.to)])
+  return { current: await of(current, true), last: await of(last, false), days: describeDays({ today, now, before }) }
 }
 
 export async function cumulativeSeries(userId, period) {

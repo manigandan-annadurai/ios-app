@@ -7,7 +7,7 @@ export * from '@app/components/PageParts.jsx'
 
 const ROOTS = ['/overview', '/transactions', '/bills', '/more']
 // The iOS frame: a large title that shrinks into the bar, with swipe back on inner pages.
-export function Page({ title, month, actions, children }) {
+export function Page({ title, intro, month, actions, children }) {
   const { pathname } = useLocation()
   const [own] = useState(pathname) // Ionic keeps earlier pages alive while the address moves on
   return (
@@ -20,8 +20,9 @@ export function Page({ title, month, actions, children }) {
         </IonToolbar>
       </IonHeader>
       <IonContent>
-        <IonHeader collapse="condense"><IonToolbar><IonTitle size="large">{title}</IonTitle></IonToolbar></IonHeader>
+        {!intro && <IonHeader collapse="condense"><IonToolbar><IonTitle size="large">{title}</IonTitle></IonToolbar></IonHeader>}
         <main className="mx-auto w-full max-w-[1100px] px-4 pt-3 pb-10 md:px-6">
+          {intro}
           {(month || actions) && <div className="mb-6 flex flex-wrap items-center gap-2">{month && <div className="min-w-56 flex-1"><MonthSwitcher {...month} /></div>}{actions}</div>}
           {children}
         </main>

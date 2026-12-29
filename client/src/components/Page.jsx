@@ -6,7 +6,7 @@ import { Button } from './Button.jsx'
 import { MonthSwitcher, PrivacyToggle } from './PageParts.jsx'
 
 export * from './PageParts.jsx'
-export function Page({ title, month, actions, children }) {
+export function Page({ title, intro, month, actions, children }) {
   const openEntry = useEntry()
   useEffect(() => { document.title = `${title} · ${brand.name}` }, [title])
   return (
@@ -18,6 +18,7 @@ export function Page({ title, month, actions, children }) {
         <PrivacyToggle />
         <Button icon={Plus} className="max-md:hidden" aria-label="Add transaction" onClick={() => openEntry()}>Add<span className="max-lg:hidden">transaction</span></Button>
       </header>
+      {intro}
       {children}
     </main>
   )

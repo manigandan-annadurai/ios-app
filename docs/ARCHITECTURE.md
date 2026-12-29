@@ -59,3 +59,5 @@ Argon2id, opaque session tokens (only a SHA-256 hash is stored, with a TTL index
 - Ionic keeps earlier pages alive. Shared screens must not assume they remount on navigation.
 - The lock, widget and small settings are native Swift in `mobile/ios/App`, reached through the `Ledgerly` plugin. `mobile/src/device/plan.js` decides what to remind about and what the widget shows.
 - Schema updates run with foreign keys off, as SQLite requires for rebuilding a table, and every reference is checked before the update is committed.
+- A new phone database holds the placeholder name `Me`. `client/src/lib/person.js` treats it as "not given yet", so setup or Overview asks for one.
+- Animations are CSS classes in `client/src/styles/index.css` (`stagger`, `grow`, `reveal`, `pop`). One rule there switches them off for Reduce Motion.

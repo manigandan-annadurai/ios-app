@@ -7,6 +7,7 @@ const add = page => page.getByRole('button', { name: 'Add transaction', exact: t
 test('sign up, add an expense, refresh, edit, filter, export and delete', async ({ page }) => {
   const errors = watchErrors(page)
   await signUp(page)
+  await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening), Ravi Kumar$/)
   await expect(page.getByTestId('available')).toHaveText('₹50,000')
   await add(page)
   await expect(page.locator('#entry-amount')).toBeFocused()
@@ -125,6 +126,8 @@ test('phone entry uses the keypad, returns focus and closes on Escape', async ({
   await signUp(page)
   const plus = page.getByRole('navigation').getByRole('button', { name: 'Add transaction' })
   await plus.click()
+  // The form replaces a short loading version of itself, so wait for its keypad first.
+  await expect(page.getByRole('group', { name: 'Amount keypad' })).toBeVisible()
   await page.getByRole('dialog').evaluate(d => Promise.all(d.getAnimations().map(a => a.finished)))
   for (const key of ['1', '2', '0']) await page.getByRole('button', { name: key, exact: true }).click()
   await page.locator('label', { hasText: 'Dining' }).click()

@@ -4,7 +4,7 @@ import { formatInr } from '@domain/money.js'
 import { comparisonPeriod, compareCategories, cumulative } from '@domain/period.js'
 import { schedule } from '@domain/recurrence.js'
 import { describeBudgets, describeGoal, describeObligations, describePosition, describeSchedule, heldIn, isIncoming } from '@domain/views.js'
-import { describeWeek, weekPeriods } from '@domain/week.js'
+import { describeDays, describeWeek, weekPeriods } from '@domain/week.js'
 import { conflict, invalid, notFound } from '@server/http/errors.js'
 import { createOnce, createTransaction, currentStatements, listAccounts, loadOwed, profile, today } from './ledger.js'
 import { newId } from './database.js'
@@ -135,8 +135,10 @@ async function compareSpending(db, month) {
 async function weeklySummary(db) {
   const categories = await db.all('SELECT id, name FROM categories')
   const of = async (period, live) => describeWeek({ period, live, categories, now: await byCategory(db, period.from, period.to), before: await byCategory(db, period.previousFrom, period.previousTo) })
-  const { current, last } = weekPeriods(await today(db))
-  return { current: await of(current, true), last: await of(last, false) }
+  const date = await today(db)
+  const { current, last } = weekPeriods(date)
+  const days = describeDays({ today: date, now: await byDay(db, current.from, current.to), before: await byDay(db, last.from, last.to) })
+  return { current: await of(current, true), last: await of(last, false), days }
 }
 async function monthlyTotals(db, lastMonth, count) {
   const first = addMonths(lastMonth, 1 - count)

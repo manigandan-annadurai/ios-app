@@ -33,7 +33,7 @@ const previewLink = Capacitor.isNativePlatform() ? null : new URLSearchParams(lo
 const MORE = [['/accounts', 'Accounts', Wallet], ['/budgets', 'Budgets', PieChart], ['/goals', 'Goals', Target], ['/owed', 'Owed to you', HandCoins], ['/reports', 'Reports', ChartNoAxesColumn], ['/settings', 'Settings', Settings]]
 const MorePage = () => (
   <Page title="More">
-    <ul className="divide-y border-y">{MORE.map(([to, text, Icon]) => (
+    <ul className="stagger divide-y border-y">{MORE.map(([to, text, Icon]) => (
       <li key={to}><Link to={to} className="flex h-14 items-center gap-4 font-semibold"><Icon className="size-5 text-brand" strokeWidth={1.8} aria-hidden="true" /><span className="flex-1">{text}</span><ChevronRight className="size-4 text-muted" aria-hidden="true" /></Link></li>
     ))}</ul>
   </Page>

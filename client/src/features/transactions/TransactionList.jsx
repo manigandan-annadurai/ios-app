@@ -40,7 +40,7 @@ export function TransactionList({ items, showYear }) {
           })}
         </tbody>
       </table>
-      <div className="md:hidden">
+      <div className="stagger md:hidden">
         {days.map(([date, rows]) => (
           <section key={date}>
             <h3 className="border-b pt-5 pb-2 text-sm font-semibold text-muted">{formatDay(date)}</h3>

@@ -1,5 +1,5 @@
 import { Archive, ArchiveRestore, Pencil, Plus, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { Button, IconButton } from '../../components/Button.jsx'
@@ -12,6 +12,7 @@ import { useToast } from '../../components/Toast.jsx'
 import { api } from '../../lib/api.js'
 import { useApiForm, useSave } from '../../lib/form.js'
 import { useCategories } from '../../lib/queries.js'
+import { hasName } from '../../lib/person.js'
 import { useSession } from '../../lib/session.jsx'
 import { SettingsExtra } from './SettingsExtra.jsx'
 import { DAYS } from '../onboarding/OnboardingPage.jsx'
@@ -59,10 +60,14 @@ function Categories() {
 export function SettingsPage() {
   const { user, setUser, setPreference } = useSession()
   const toast = useToast()
+  const known = hasName(user) ? user.name : ''
   const form = useApiForm({
-    schema: z.object({ name: name(80), paydayDay: z.number().nullable() }), defaultValues: { name: user.name, paydayDay: user.paydayDay ?? '' },
+    schema: z.object({ name: name(80), paydayDay: z.number().nullable() }), defaultValues: { name: known, paydayDay: user.paydayDay ?? '' },
     save: input => api.patch('/me', input), onDone: next => { setUser(next); form.reset({ name: next.name, paydayDay: next.paydayDay ?? '' }); toast('Settings saved') }
   })
+  // This page can stay open behind others while the name is added elsewhere.
+  const { reset, dirty } = form
+  useEffect(() => { if (!dirty) reset({ name: known, paydayDay: user.paydayDay ?? '' }) }, [known]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Page title="Settings">
       <div className="space-y-12">

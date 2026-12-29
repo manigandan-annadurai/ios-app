@@ -74,6 +74,8 @@ The link `ledgerly://add` opens the Add screen with UPI selected. `amount`, `not
 
 In a browser preview, open `/?link=ledgerly://add`.
 
+**Your name:** setup asks what to call you, and Overview greets you by it. It is stored in the `profile` table on the phone and can be changed in Settings. The web app uses the name from sign-up.
+
 **Lock, reminders and widget**
 
 - Settings > App lock asks for Face ID, Touch ID or the iPhone passcode each time you open or return to the app. It covers the screen. It does not encrypt the data.

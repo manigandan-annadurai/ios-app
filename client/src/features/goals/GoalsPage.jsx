@@ -75,7 +75,7 @@ export function GoalsPage() {
       ) : <>
         <p className="text-sm text-muted">Reserved across all goals</p>
         <p className="text-[36px] leading-tight font-bold tracking-tight"><Money paise={goals.reduce((n, g) => n + g.savedPaise, 0)} /></p>
-        <ul className="mt-6 divide-y border-t">{goals.map(g => (
+        <ul className="stagger mt-6 divide-y border-t">{goals.map(g => (
           <li key={g.id} className="grid gap-x-10 gap-y-5 py-7 lg:grid-cols-[minmax(0,1fr)_auto]">
             <div className="min-w-0">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><h2 className="text-lg font-bold tracking-tight">{g.name}</h2><p><Money paise={g.savedPaise} className="text-lg font-bold" /> <span className="text-muted">of <Money paise={g.targetPaise} /></span></p></div>

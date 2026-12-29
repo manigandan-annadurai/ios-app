@@ -17,7 +17,7 @@ export function MonthSwitcher({ month, setMonth, current, latest }) {
   return (
     <div role="group" aria-label="Month" className="flex items-center rounded-card border border-line-strong/40 bg-surface">
       <IconButton label="Previous month" icon={ChevronLeft} onClick={() => setMonth(shiftMonth(month, -1))} />
-      <button type="button" onClick={() => setMonth(current)} title="Go to this month" aria-live="polite" className="h-11 min-w-32 flex-1 rounded-card text-sm font-semibold">{formatMonth(month)}</button>
+      <button type="button" onClick={() => setMonth(current)} title="Go to this month" aria-live="polite" className="h-11 min-w-32 flex-1 rounded-card text-sm font-semibold"><span key={month} className="reveal inline-block">{formatMonth(month)}</span></button>
       <IconButton label="Next month" icon={ChevronRight} disabled={month >= latest} onClick={() => setMonth(shiftMonth(month, 1))} />
     </div>
   )
@@ -25,7 +25,7 @@ export function MonthSwitcher({ month, setMonth, current, latest }) {
 export function PrivacyToggle() {
   const { user, setPreference } = useSession()
   const hidden = user.hideAmounts
-  return <IconButton label={hidden ? 'Show amounts' : 'Hide amounts'} icon={hidden ? EyeOff : Eye} onClick={() => setPreference({ hideAmounts: !hidden })} />
+  return <IconButton data-pop label={hidden ? 'Show amounts' : 'Hide amounts'} icon={hidden ? EyeOff : Eye} onClick={() => setPreference({ hideAmounts: !hidden })} />
 }
 export function Section({ title, aside, children, className = '' }) {
   return (

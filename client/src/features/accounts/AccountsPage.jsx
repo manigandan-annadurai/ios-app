@@ -27,7 +27,7 @@ export function AccountsPage() {
           <div className="space-y-12">
             <Section title="Cash and savings" aside={liquid.length > 1 && <Button look="quiet" size="sm" icon={ArrowLeftRight} onClick={() => openEntry({ preset: { type: 'transfer', accountId: liquid[0].id, toAccountId: liquid[1].id } })}>Transfer</Button>}>
               {liquid.length ? <>
-                <ul className="divide-y">{liquid.map(a => {
+                <ul className="stagger divide-y">{liquid.map(a => {
                   const Icon = a.type === 'cash' ? Banknote : Landmark
                   return (
                     <li key={a.id}><Link to={`/accounts/${a.id}`} className="row-hover -mx-2 flex items-center gap-4 rounded-card px-2 py-4">
@@ -41,7 +41,7 @@ export function AccountsPage() {
               </> : <p className="py-6 text-muted">Add a cash or savings account to track what you can spend.</p>}
             </Section>
             <Section title="Credit cards">
-              {cards.length ? <ul className="divide-y">{cards.map(a => (
+              {cards.length ? <ul className="stagger divide-y">{cards.map(a => (
                 <li key={a.id} className="grid gap-x-10 gap-y-6 py-6 lg:grid-cols-[minmax(0,4fr)_minmax(0,6fr)]">
                   <div>
                     <Link to={`/accounts/${a.id}`} className="inline-flex items-center gap-3 font-semibold hover:underline"><CreditCard className="size-5 text-brand" strokeWidth={1.8} aria-hidden="true" />{a.name}</Link>

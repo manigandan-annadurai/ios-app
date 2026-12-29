@@ -10,10 +10,13 @@ import { toQuery } from '../../lib/api.js'
 import { dueText, formatDate, formatMonth, monthRange } from '../../lib/dates.js'
 import { useApi, useNames } from '../../lib/queries.js'
 import { useMoney } from '../../lib/session.jsx'
+import { Greeting } from '../greeting/Greeting.jsx'
 import { useEntry } from '../transactions/EntryProvider.jsx'
 import { TransactionList } from '../transactions/TransactionList.jsx'
+import { CategoryDonut, colourSlices, share } from './CategoryDonut.jsx'
 import { PaydayPanel } from './PaydayPanel.jsx'
 import { SpendingChart } from './SpendingChart.jsx'
+import { WeekChart } from './WeekChart.jsx'
 
 const more = (to, label) => <Link to={to} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-brand hover:underline">{label}<ArrowRight className="size-4" aria-hidden="true" /></Link>
 
@@ -42,20 +45,23 @@ export function Change({ now, before, className = '' }) {
   return <span className={`inline-flex items-center gap-1 text-sm whitespace-nowrap text-muted ${className}`}><Icon className="size-3.5" aria-hidden="true" /><span className="sr-only">{diff > 0 ? 'Up' : diff < 0 ? 'Down' : ''}</span>{diff === 0 ? 'Same' : before <= 0 ? 'New' : money(Math.abs(diff))}</span>
 }
 function Categories({ data }) {
-  const rows = data.categories.filter(c => c.currentPaise > 0).slice(0, 7)
+  const names = useNames()
+  const all = colourSlices(data.categories.filter(c => c.currentPaise > 0), names.categories)
+  const rows = all.slice(0, 7)
+  const total = all.reduce((n, c) => n + c.currentPaise, 0)
   const top = rows[0]?.currentPaise ?? 1
   const { from, to } = monthRange(data.month)
   return (
     <Section title="Where it went" aside={more(`/reports${data.period.live ? '' : `?month=${data.month}`}`, 'Compare')}>
       {rows.length === 0 ? <p className="py-6 text-muted">No spending in {formatMonth(data.month)}.</p> : (
-        <ol className="py-1.5">{rows.map(c => (
+        <div className="items-center gap-x-10 md:max-xl:flex"><CategoryDonut slices={all} /><ol className="min-w-0 flex-1 py-1.5">{rows.map(c => (
           <li key={c.categoryId}>
             <Link to={`/transactions?types=expense,refund&categoryId=${c.categoryId}&from=${from}&to=${to}`} className="row-hover -mx-2 block rounded-card px-2 py-2">
-              <span className="flex items-center gap-2.5"><CategoryIcon name={c.icon} className="size-[18px] text-brand" /><span className="min-w-0 flex-1 truncate font-semibold">{c.name}</span><Change now={c.currentPaise} before={c.previousPaise} /><Money paise={c.currentPaise} className="min-w-[72px] text-right font-semibold" /></span>
-              <span className="mt-1.5 block h-1 rounded-full bg-sunken" aria-hidden="true"><span className="grow block h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${c.currentPaise / top * 100}%` }} /></span>
+              <span className="flex items-center gap-2.5"><CategoryIcon name={c.icon} className="size-[18px] text-brand" /><span className="min-w-0 flex-1 truncate font-semibold">{c.name} <span className="font-normal text-muted">{share(c.currentPaise, total)}</span></span><Change now={c.currentPaise} before={c.previousPaise} /><Money paise={c.currentPaise} className="min-w-[72px] text-right font-semibold" /></span>
+              <span className="mt-1.5 block h-1 rounded-full bg-sunken" aria-hidden="true"><span className="grow block h-full rounded-full transition-[width] duration-500" style={{ width: `${c.currentPaise / top * 100}%`, background: c.colour }} /></span>
             </Link>
           </li>
-        ))}</ol>
+        ))}</ol></div>
       )}
     </Section>
   )
@@ -86,6 +92,7 @@ function Week({ data }) {
       <dl className="grid gap-x-10 gap-y-3 pt-4 md:grid-cols-2">{[['This week so far', data.week.current], ['Last week', data.week.last]].map(([label, w]) => (
         <div key={label}><dt className="text-sm font-semibold text-muted">{label}, {formatDate(w.from)}{w.to !== w.from && ` to ${formatDate(w.to)}`}</dt><dd className="mt-0.5">{sentence(w.text)}</dd></div>
       ))}</dl>
+      <WeekChart days={data.week.days} />
     </Section>
   )
 }
@@ -95,9 +102,9 @@ export function OverviewPage() {
   const query = useApi(`/overview${toQuery({ month: month.live ? '' : month.month })}`, { placeholderData: keepPreviousData })
   const skeleton = <div role="status" aria-label="Loading" className="grid gap-8 lg:grid-cols-2"><Skeleton className="h-72" /><Skeleton className="h-72" /><Skeleton className="h-80 lg:col-span-2" /></div>
   return (
-    <Page title="Overview" month={month}>
+    <Page title="Overview" intro={<Greeting />} month={month}>
       <Loaded query={query} skeleton={skeleton}>{data => (
-        <div className={query.isPlaceholderData ? 'opacity-60' : ''}>
+        <div className={`stagger transition-opacity duration-200 ${query.isPlaceholderData ? 'opacity-60' : ''}`}>
           <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"><PaydayPanel position={data.position} live={data.period.live} /><Upcoming position={data.position} /></div>
           <BudgetAlerts data={data} />
           {data.owedPaise > 0 && <p className="mt-8 flex flex-wrap items-center justify-between gap-x-4 border-y py-2.5"><span>People owe you <Money paise={data.owedPaise} className="font-semibold" /></span>{more('/owed', 'See who')}</p>}

@@ -52,7 +52,7 @@ export function BillsPage() {
             </div>
           </li>
         )
-        const group = (title, rows) => rows.length > 0 && <Section title={title} aside={<Money paise={total(rows)} className="font-bold" />}><ul className="divide-y">{rows.map(o => row(o, o.kind === 'statement'))}</ul></Section>
+        const group = (title, rows) => rows.length > 0 && <Section title={title} aside={<Money paise={total(rows)} className="font-bold" />}><ul className="stagger divide-y">{rows.map(o => row(o, o.kind === 'statement'))}</ul></Section>
         const commitmentRow = c => (
           <li key={c.id}><button type="button" onClick={() => setSheet({ view: c.id })} className="row-hover -mx-2 flex w-[calc(100%+16px)] items-center gap-4 rounded-card px-2 py-4 text-left">
             <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.name}</span><span className="block text-sm text-muted">{KINDS[c.kind]}, {EVERY[c.intervalMonths].toLowerCase()}{c.nextDueDate && `, next ${formatDate(c.nextDueDate)}`}</span>

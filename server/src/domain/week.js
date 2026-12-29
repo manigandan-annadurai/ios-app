@@ -7,6 +7,14 @@ export function weekPeriods(today) {
   const shifted = (from, to) => ({ from, to, previousFrom: addDays(from, -7), previousTo: addDays(to, -7) })
   return { current: shifted(monday, today), last: shifted(addDays(monday, -7), addDays(monday, -1)) }
 }
+// now and before are Maps of date to net spending. Days still to come have no figure for this week.
+export function describeDays({ today, now, before }) {
+  const { from } = weekPeriods(today).current
+  return Array.from({ length: 7 }, (_, i) => {
+    const date = addDays(from, i)
+    return { date, spentPaise: date > today ? null : now.get(date) ?? 0, previousPaise: before.get(addDays(date, -7)) ?? 0 }
+  })
+}
 // now and before are [{ categoryId, netPaise }], largest first.
 export function describeWeek({ period, live, now, before, categories }) {
   const spentPaise = sum(now.map(r => r.netPaise))

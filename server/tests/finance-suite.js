@@ -264,7 +264,9 @@ test('the weekly summary compares the same days', async () => {
   // TODAY is a Tuesday, so this week is 9 to 10 March.
   await spend(TODAY, 2000); await spend('2037-03-09', 1200, 'Transport')
   await spend('2037-03-03', 2600); await spend('2037-03-04', 900)
-  const { current, last } = (await u.overview()).week
+  const { current, last, days } = (await u.overview()).week
+  const day = (date, spent, previous) => ({ date, spentPaise: spent === null ? null : R(spent), previousPaise: R(previous) })
+  assert.deepEqual(days, [day('2037-03-09', 1200, 0), day(TODAY, 2000, 2600), day('2037-03-11', null, 900), day('2037-03-12', null, 0), day('2037-03-13', null, 0), day('2037-03-14', null, 0), day('2037-03-15', null, 0)])
   assert.deepEqual([current.from, current.to, current.spentPaise, current.previousPaise], ['2037-03-09', TODAY, R(3200), R(2600)])
   assert.equal(current.text, 'You spent ₹3,200.00, ₹600.00 more than the same days last week. Dining was the largest part, at ₹2,000.00.'.replaceAll('.00', current.text.includes('.00') ? '.00' : ''))
   assert.deepEqual([last.from, last.to, last.spentPaise, last.hasPrevious], ['2037-03-02', '2037-03-08', R(3500), false])

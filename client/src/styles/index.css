@@ -6,6 +6,7 @@
   --canvas: #f6f7f3; --surface: #fdfdfb; --sunken: #ebeee7; --line: #dbe0d8; --line-strong: #87958d;
   --ink: #152c29; --muted: #53655f; --brand: #10483d; --on-brand: #f6f7f3; --brand-soft: #dff3e6;
   --danger: #ad382b; --danger-soft: #f8e6e1; --warn: #7b5410; --warn-soft: #f5ecd6;
+  --chart-1: #1f8a6b; --chart-2: #c8741a; --chart-3: #4a78c9; --chart-4: #b14a78; --chart-5: #9a7a00;
   --float: 0 24px 64px -16px rgb(21 44 41 / 0.32);
 }
 [data-theme='dark'] {
@@ -13,6 +14,7 @@
   --canvas: #0d1816; --surface: #132320; --sunken: #1a2e2a; --line: #263d38; --line-strong: #6d857d;
   --ink: #e7efea; --muted: #a0b4ac; --brand: #c5f4d8; --on-brand: #0d2a24; --brand-soft: #1b3f36;
   --danger: #f39a8c; --danger-soft: #3d211d; --warn: #e6c27a; --warn-soft: #37301c;
+  --chart-1: #2fa07f; --chart-2: #c97a2c; --chart-3: #5f8fd6; --chart-4: #c2608c; --chart-5: #a8902a;
   --float: 0 24px 64px -16px rgb(0 0 0 / 0.7);
 }
 
@@ -71,14 +73,28 @@ dialog::backdrop { background: rgb(9 24 21 / 0.48); }
 @keyframes rise { from { transform: scaleY(0); } }
 @keyframes reveal { from { opacity: 0; transform: translateY(-6px); } }
 @keyframes draw { from { clip-path: inset(-10px 100% -10px -10px); } to { clip-path: inset(-10px); } }
+@keyframes sweep { from { stroke-dasharray: 0 100; } }
+@keyframes enter { from { opacity: 0; transform: translateY(14px); } }
+@keyframes step-next { from { opacity: 0; transform: translateX(32px); } }
+@keyframes step-back { from { opacity: 0; transform: translateX(-32px); } }
+@keyframes pop { from { transform: scale(0.4); } 60% { transform: scale(1.15); } }
+@keyframes sun-up { from { opacity: 0; transform: translateY(24px) rotate(-30deg); } }
 @keyframes just-saved { from { background-color: var(--brand-soft); } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
 @keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
 .grow { transform-origin: left; animation: grow 500ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .reveal { animation: reveal 200ms ease-out; }
+.step-next { animation: step-next 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.step-back { animation: step-back 320ms cubic-bezier(0.2, 0.8, 0.2, 1); }
+.pop, [data-pop] svg { animation: pop 280ms ease-out; }
+.sun-up { animation: sun-up 700ms cubic-bezier(0.2, 0.8, 0.2, 1) 150ms backwards; }
+/* Parts of a page arrive one after another the first time they are shown. */
+.stagger > * { animation: enter 380ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.stagger > :nth-child(2) { animation-delay: 60ms; } .stagger > :nth-child(3) { animation-delay: 120ms; } .stagger > :nth-child(4) { animation-delay: 180ms; } .stagger > :nth-child(n + 5) { animation-delay: 240ms; }
 .just-saved { border-radius: 14px; animation: just-saved 1400ms ease-in 250ms backwards; }
 .toast { animation: toast-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1), toast-out 200ms ease-in var(--stay) forwards; }
 .chart-line .recharts-line { animation: draw 700ms ease-out backwards; }
+.chart-donut circle { animation: sweep 700ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 .chart-bars .recharts-bar-rectangle path { transform-box: fill-box; transform-origin: bottom; animation: rise 450ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }

@@ -63,7 +63,7 @@ export function BudgetsPage() {
             ) : <>
               <div className="mb-8"><p className="text-sm text-muted">{spent > limit ? 'Over budget by' : 'Left across all budgets'}</p><p className={`text-[36px] leading-tight font-bold tracking-tight ${spent > limit ? 'text-danger' : ''}`}><Money paise={Math.abs(limit - spent)} /></p><p className="mt-1 text-muted"><Money paise={spent} /> spent of <Money paise={limit} /></p></div>
               <Section title="By category" aside={data.canCopy && <Button look="quiet" size="sm" icon={Copy} pending={copy.isPending} onClick={() => copy.mutate()}>Add missing from last month</Button>}>
-                <ul className="divide-y">{data.items.map(b => {
+                <ul className="stagger divide-y">{data.items.map(b => {
                   const c = names.category(b.categoryId)
                   const { tone, text } = STATUS[b.status]
                   return (
