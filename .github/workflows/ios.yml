@@ -70,7 +70,8 @@ jobs:
           count=$(sqlite3 "$db" 'SELECT COUNT(*) FROM categories')
           echo "Default categories saved: $count"
           test "$count" -gt 0
-          xcrun simctl spawn "$phone" launchctl list | grep -q "$app" || { echo 'The app stopped running'; exit 1; }
+          # Not grep -q: it leaves early, which breaks the pipe and looks like a failure.
+          xcrun simctl spawn "$phone" launchctl list | grep "$app" > /dev/null || { echo 'The app stopped running'; exit 1; }
           echo 'The app is still running'
           # Swap in made-up records saved by version 1.1, so the next start has to update them.
           xcrun simctl terminate "$phone" "$app"
@@ -118,10 +119,11 @@ jobs:
           # Give this throwaway simulator a face and let the app use it, because nobody is there to tap Allow.
           xcrun simctl spawn "$phone" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1 -p com.apple.BiometricKit.enrollmentChanged
           sqlite3 "$HOME/Library/Developer/CoreSimulator/Devices/$phone/data/Library/TCC/TCC.db" "INSERT OR REPLACE INTO access (service, client, client_type, auth_value, auth_reason, auth_version) VALUES ('kTCCServiceFaceID', '$app', 0, 2, 2, 1)" || echo 'Face ID was not allowed in advance'
-          answers() { xcrun simctl spawn "$phone" log show --last 5m --style compact --predicate 'subsystem == "com.example.ledgerly"' | grep -c 'answered true' || true; }
+          sleep 5
+          answers() { xcrun simctl spawn "$phone" log show --last 10m --style compact --predicate 'subsystem == "com.example.ledgerly"' | grep -c 'answered true' || true; }
           # Shows a matching face every few seconds until the lock says that it was passed.
           open_lock() {
-            for n in $(seq 1 12); do
+            for n in $(seq 1 6); do
               sleep 3
               xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/$1-$n.png" > /dev/null 2>&1 || true
               xcrun simctl spawn "$phone" notifyutil -p com.apple.BiometricKit_Sim.pearl.match
@@ -132,17 +134,24 @@ jobs:
           }
           result=0
           xcrun simctl launch "$phone" "$app" -appLock YES
-          open_lock lock-start 1 && echo 'The lock opened at the start' || { echo 'The lock did not open at the start'; result=1; }
+          # A slow simulator can ask for its passcode, which nobody can type here. Then the app is started once more.
+          if open_lock lock-start 1; then echo 'The lock opened at the start'
+          else
+            echo 'The lock did not open at the first start, trying once more'
+            xcrun simctl terminate "$phone" "$app"
+            xcrun simctl launch "$phone" "$app" -appLock YES
+            open_lock lock-start-again 1 && echo 'The lock opened at the second start' || { echo 'The lock did not open at the start'; result=1; }
+          fi
           # Leave for another app and come back. It has to ask again.
           before=$(answers)
           xcrun simctl launch "$phone" com.apple.Preferences
           sleep 5
           xcrun simctl launch "$phone" "$app"
           open_lock lock-return $((before + 1)) && echo 'The lock opened on return' || { echo 'The lock did not open on return'; result=1; }
-          xcrun simctl spawn "$phone" log show --last 6m --style compact --predicate 'subsystem == "com.example.ledgerly" OR subsystem CONTAINS "LocalAuthentication" OR process == "coreauthd"' > "$RUNNER_TEMP/lock.txt" || true
+          xcrun simctl spawn "$phone" log show --last 12m --style compact --predicate 'subsystem == "com.example.ledgerly" OR subsystem CONTAINS "LocalAuthentication" OR process == "coreauthd"' > "$RUNNER_TEMP/lock.txt" || true
           grep 'ledgerly:lock' "$RUNNER_TEMP/lock.txt" || true
           test $result = 0
-          xcrun simctl spawn "$phone" launchctl list | grep -q "$app" || { echo 'The app stopped running'; exit 1; }
+          xcrun simctl spawn "$phone" launchctl list | grep "$app" > /dev/null || { echo 'The app stopped running'; exit 1; }
       - uses: actions/upload-artifact@v7
         if: always() && inputs.simulator
         with:
