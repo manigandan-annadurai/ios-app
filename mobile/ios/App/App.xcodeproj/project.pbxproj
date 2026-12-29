@@ -18,6 +18,7 @@
 		9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E846302683BC004C1ED7 /* CapacitorView.swift */; };
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		1ED6E20130B0000000000001 /* AppLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED6E21130B0000000000001 /* AppLock.swift */; };
+		1ED6E20730B0000000000001 /* ScannerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED6E21830B0000000000001 /* ScannerController.swift */; };
 		1ED6E20230B0000000000001 /* LedgerlyPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED6E21230B0000000000001 /* LedgerlyPlugin.swift */; };
 		1ED6E20330B0000000000001 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED6E21330B0000000000001 /* WidgetStore.swift */; };
 		1ED6E20430B0000000000001 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED6E21330B0000000000001 /* WidgetStore.swift */; };
@@ -62,6 +63,7 @@
 		9575E846302683BC004C1ED7 /* CapacitorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapacitorView.swift; sourceTree = "<group>"; };
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		1ED6E21130B0000000000001 /* AppLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLock.swift; sourceTree = "<group>"; };
+		1ED6E21830B0000000000001 /* ScannerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScannerController.swift; sourceTree = "<group>"; };
 		1ED6E21230B0000000000001 /* LedgerlyPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerlyPlugin.swift; sourceTree = "<group>"; };
 		1ED6E21330B0000000000001 /* WidgetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStore.swift; sourceTree = "<group>"; };
 		1ED6E21430B0000000000001 /* LedgerlyWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LedgerlyWidget.swift; sourceTree = "<group>"; };
@@ -117,6 +119,7 @@
 				504EC3071FED79650016851F /* AppDelegate.swift */,
 				1ED6E21130B0000000000001 /* AppLock.swift */,
 				1ED6E21230B0000000000001 /* LedgerlyPlugin.swift */,
+				1ED6E21830B0000000000001 /* ScannerController.swift */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
@@ -252,6 +255,7 @@
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
 				1ED6E20130B0000000000001 /* AppLock.swift in Sources */,
 				1ED6E20230B0000000000001 /* LedgerlyPlugin.swift in Sources */,
+				1ED6E20730B0000000000001 /* ScannerController.swift in Sources */,
 				1ED6E20330B0000000000001 /* WidgetStore.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
 				9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */,
@@ -403,14 +407,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = Shared/Ledgerly.entitlements;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.6;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.ledgerly;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -426,14 +430,14 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_STYLE = Automatic;
 				CODE_SIGN_ENTITLEMENTS = Shared/Ledgerly.entitlements;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.ledgerly;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
@@ -448,7 +452,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Shared/Ledgerly.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				INFOPLIST_FILE = LedgerlyWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -456,7 +460,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.ledgerly.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;
@@ -472,7 +476,7 @@
 				APPLICATION_EXTENSION_API_ONLY = YES;
 				CODE_SIGN_ENTITLEMENTS = Shared/Ledgerly.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 5;
 				INFOPLIST_FILE = LedgerlyWidget/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -480,7 +484,7 @@
 					"@executable_path/Frameworks",
 					"@executable_path/../../Frameworks",
 				);
-				MARKETING_VERSION = 1.5;
+				MARKETING_VERSION = 1.6;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.ledgerly.widget;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SKIP_INSTALL = YES;

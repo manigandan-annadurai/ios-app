@@ -20,7 +20,8 @@ export function parseRupees(text) {
   const paise = Number(match[2] || 0) * 100 + Number((match[3] ?? '').padEnd(2, '0'))
   return Number.isSafeInteger(paise) ? (match[1] && paise ? -paise : paise) : null
 }
-export const toInput = paise => paise == null ? '' : paise % 100 === 0 ? String(paise / 100) : (paise / 100).toFixed(2)
+export const formatDecimal = paise => (paise / 100).toFixed(2)
+export const toInput = paise => paise == null ? '' : paise % 100 === 0 ? String(paise / 100) : formatDecimal(paise)
 
 const LIMIT = 1_000_000_000_000
 export const rupees = ({ min = 1, optional = false, message = 'Enter an amount.' } = {}) => z.string().transform((text, ctx) => {

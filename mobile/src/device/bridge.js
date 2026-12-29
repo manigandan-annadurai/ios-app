@@ -1,6 +1,8 @@
-import { registerPlugin } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 
 // The browser preview keeps the same settings in the page, with a stand-in for Face ID.
+// It has no scanner either, so it takes the text of a code from the address: /?code=upi://pay?pa=shop@bank
+const previewCode = Capacitor.isNativePlatform() ? null : new URLSearchParams(location.search).get('code')
 const web = () => {
   const read = () => JSON.parse(localStorage.getItem('device') ?? '{}')
   const write = change => localStorage.setItem('device', JSON.stringify({ ...read(), ...change }))
@@ -9,6 +11,9 @@ const web = () => {
     setPreferences: async ({ value }) => write({ preferences: value }),
     setLock: async ({ on }) => { write({ lockOn: on }); return { lockOn: on } },
     updateWidget: async figures => write({ widget: figures }),
+    scan: async () => { if (previewCode) return { text: previewCode }; throw new Error('The scanner works in the iPhone app.') },
+    pay: async ({ query, payment }) => write({ opened: `gpay://upi/pay?${query}`, payment }),
+    clearPayment: async () => write({ payment: undefined }),
     ready: async () => {},
     reset: async () => localStorage.removeItem('device')
   }

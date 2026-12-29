@@ -1,9 +1,10 @@
+import AVFoundation
 import Capacitor
 import Foundation
 import UIKit
 import WidgetKit
 
-/// What the shared screens cannot do from a web page: the app lock, small settings and the Home Screen widget.
+/// What the shared screens cannot do from a web page: the app lock, small settings, the code scanner, opening Google Pay and the Home Screen widget.
 @objc(LedgerlyPlugin)
 public class LedgerlyPlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "LedgerlyPlugin"
@@ -13,16 +14,21 @@ public class LedgerlyPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setPreferences", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setLock", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "updateWidget", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "scan", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pay", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "clearPayment", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ready", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reset", returnType: CAPPluginReturnPromise)
     ]
     private static let preferencesKey = "preferences"
+    private static let paymentKey = "payment"
 
     @objc func getState(_ call: CAPPluginCall) {
         call.resolve([
             "lockOn": AppLock.shared.isOn,
             "lockMethod": AppLock.method() ?? "",
-            "preferences": UserDefaults.standard.string(forKey: Self.preferencesKey) ?? "{}"
+            "preferences": UserDefaults.standard.string(forKey: Self.preferencesKey) ?? "{}",
+            "payment": UserDefaults.standard.string(forKey: Self.paymentKey) ?? ""
         ])
     }
 
@@ -58,6 +64,47 @@ public class LedgerlyPlugin: CAPPlugin, CAPBridgedPlugin {
         call.resolve()
     }
 
+    /// Shows the camera and answers with the text of the first QR code, or with nothing if the person closes it.
+    @objc func scan(_ call: CAPPluginCall) {
+        AVCaptureDevice.requestAccess(for: .video) { allowed in
+            DispatchQueue.main.async {
+                guard allowed else {
+                    call.reject("The camera is off for MG Wallet. Turn it on in the iPhone Settings app, under Apps, MG Wallet.")
+                    return
+                }
+                guard AVCaptureDevice.default(for: .video) != nil, let page = self.bridge?.viewController else {
+                    call.reject("The camera is not available on this device.")
+                    return
+                }
+                let scanner = ScannerController { text in
+                    if let text { call.resolve(["text": text]) } else { call.resolve(["cancelled": true]) }
+                }
+                page.present(scanner, animated: true)
+            }
+        }
+    }
+
+    /// Opens Google Pay with the details filled in. It never reports back, so the payment is kept until the person says how it ended.
+    @objc func pay(_ call: CAPPluginCall) {
+        guard let query = call.getString("query"), let payment = call.getString("payment"), let url = URL(string: "gpay://upi/pay?" + query) else {
+            call.reject("This code could not be opened. Try scanning it in Google Pay.")
+            return
+        }
+        DispatchQueue.main.async {
+            UserDefaults.standard.set(payment, forKey: Self.paymentKey)
+            UIApplication.shared.open(url) { opened in
+                if opened { call.resolve(); return }
+                UserDefaults.standard.removeObject(forKey: Self.paymentKey)
+                call.reject("Google Pay did not open. Check that it is installed, then try again.")
+            }
+        }
+    }
+
+    @objc func clearPayment(_ call: CAPPluginCall) {
+        UserDefaults.standard.removeObject(forKey: Self.paymentKey)
+        call.resolve()
+    }
+
     /// The page now shows its own copy of the splash, so the launch picture can go.
     /// The web view starts in the splash colour. Afterwards it takes the app's background, which shows behind the keyboard.
     @objc func ready(_ call: CAPPluginCall) {
@@ -73,6 +120,7 @@ public class LedgerlyPlugin: CAPPlugin, CAPBridgedPlugin {
 
     @objc func reset(_ call: CAPPluginCall) {
         UserDefaults.standard.removeObject(forKey: Self.preferencesKey)
+        UserDefaults.standard.removeObject(forKey: Self.paymentKey)
         WidgetStore.clear()
         WidgetCenter.shared.reloadAllTimelines()
         DispatchQueue.main.async {

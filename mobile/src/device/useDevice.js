@@ -11,7 +11,9 @@ import { planReminders, readPreferences, widgetFigures } from './plan.js'
 
 const native = Capacitor.isNativePlatform()
 const KEY = ['device']
-const load = async () => { const { preferences, ...state } = await Ledgerly.getState(); return { ...state, preferences: readPreferences(preferences) } }
+const readPayment = text => { try { return JSON.parse(text) } catch { return null } }
+const load = async () => { const { preferences, payment, ...state } = await Ledgerly.getState(); return { ...state, preferences: readPreferences(preferences), payment: readPayment(payment) } }
+export const isPaying = async () => Boolean((await load()).payment)
 export const useDevice = () => useQuery({ queryKey: KEY, queryFn: load }).data
 
 export function useSavedDevice() {

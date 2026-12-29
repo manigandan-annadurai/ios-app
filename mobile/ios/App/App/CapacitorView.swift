@@ -19,6 +19,14 @@ class LedgerlyViewController: CAPBridgeViewController {
         launchPicture = picture
     }
 
+    #if DEBUG
+    // Lets a simulator, which has no camera, show the scanner: launch with -showScanner YES.
+    override func viewDidAppear(_ animated: Bool) {
+        super.viewDidAppear(animated)
+        if UserDefaults.standard.bool(forKey: "showScanner"), presentedViewController == nil { present(ScannerController { _ in }, animated: false) }
+    }
+    #endif
+
     func hideLaunchPicture() {
         launchPicture?.removeFromSuperview()
         launchPicture = nil

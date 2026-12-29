@@ -1,0 +1,72 @@
+import { App as Device } from '@capacitor/app'
+import { createContext, useContext, useEffect, useState } from 'react'
+import { Button } from '@app/components/Button.jsx'
+import { ErrorText } from '@app/components/Field.jsx'
+import { Sheet } from '@app/components/Sheet.jsx'
+import { useToast } from '@app/components/Toast.jsx'
+import { api } from '@app/lib/api.js'
+import { useSave } from '@app/lib/form.js'
+import { markSaved } from '@app/lib/motion.js'
+import { useMoney } from '@app/lib/session.jsx'
+import { Ledgerly } from '../device/bridge.js'
+import { useDevice } from '../device/useDevice.js'
+import { PaySheet } from './PaySheet.jsx'
+import { readUpiCode } from './upi.js'
+
+const PayContext = createContext(() => {})
+export const useScanToPay = () => useContext(PayContext)
+
+// Google Pay on iPhone never says how a payment ended, so the person does. Closing this keeps the question for later.
+function Outcome({ payment, onLater }) {
+  const { money } = useMoney()
+  const toast = useToast()
+  const { entry, key } = payment
+  const paid = useSave({
+    save: async () => { const saved = await api.post('/transactions', entry, key); await Ledgerly.clearPayment(); return saved },
+    onDone: t => { markSaved(t.id); toast(`Expense of ${money(t.amountPaise)} saved`) }
+  })
+  const unpaid = useSave({ save: () => Ledgerly.clearPayment(), onDone: () => toast('Nothing was saved') })
+  const busy = paid.isPending || unpaid.isPending
+  return (
+    <Sheet modal title="Did it go through?" onClose={onLater}>
+      <p className="text-lg font-bold">{money(entry.amountPaise)} to {entry.merchant}</p>
+      <p className="mt-1 text-muted">Check in Google Pay first. If it is still processing, close this and answer later.</p>
+      <ErrorText>{(paid.error ?? unpaid.error)?.message}</ErrorText>
+      <div className="mt-5 grid gap-2.5">
+        <Button onClick={() => paid.mutate()} pending={paid.isPending} disabled={busy}>Yes, save the expense</Button>
+        <Button look="secondary" onClick={() => unpaid.mutate()} pending={unpaid.isPending} disabled={busy}>No, it was not paid</Button>
+      </div>
+    </Sheet>
+  )
+}
+export function PayProvider({ children }) {
+  const payment = useDevice()?.payment
+  const [step, setStep] = useState(null)
+  const [later, setLater] = useState(false)
+  useEffect(() => {
+    const back = Device.addListener('appStateChange', ({ isActive }) => { if (isActive) setLater(false) })
+    return () => { back.then(l => l.remove()) }
+  }, [])
+  const scan = async () => {
+    setLater(false)
+    if (payment) return // answer for the last payment before starting another
+    try {
+      const { text } = await Ledgerly.scan()
+      setStep(text ? readUpiCode(text) : null)
+    } catch (err) { setStep({ problem: err.message }) }
+  }
+  const close = () => setStep(null)
+  return (
+    <PayContext value={scan}>
+      {children}
+      {step?.problem && (
+        <Sheet modal title="Scan & Pay" onClose={close}>
+          <p role="alert">{step.problem}</p>
+          <div className="mt-6 flex gap-3"><Button look="secondary" className="flex-1" onClick={close}>Close</Button><Button className="flex-1" onClick={() => { close(); scan() }}>Scan again</Button></div>
+        </Sheet>
+      )}
+      {step?.payee && <PaySheet payee={step.payee} onClose={close} />}
+      {payment && !later && !step && <Outcome key={payment.key} payment={payment} onLater={() => setLater(true)} />}
+    </PayContext>
+  )
+}

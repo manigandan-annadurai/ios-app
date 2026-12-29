@@ -14,6 +14,7 @@ import { Greeting } from '../greeting/Greeting.jsx'
 import { useEntry } from '../transactions/EntryProvider.jsx'
 import { TransactionList } from '../transactions/TransactionList.jsx'
 import { CategoryDonut, colourSlices, share } from './CategoryDonut.jsx'
+import { QuickAction } from './QuickAction.jsx'
 import { PaydayPanel } from './PaydayPanel.jsx'
 import { SpendingChart } from './SpendingChart.jsx'
 import { WeekChart } from './WeekChart.jsx'
@@ -102,7 +103,7 @@ export function OverviewPage() {
   const query = useApi(`/overview${toQuery({ month: month.live ? '' : month.month })}`, { placeholderData: keepPreviousData })
   const skeleton = <div role="status" aria-label="Loading" className="grid gap-8 lg:grid-cols-2"><Skeleton className="h-72" /><Skeleton className="h-72" /><Skeleton className="h-80 lg:col-span-2" /></div>
   return (
-    <Page title="Overview" intro={<Greeting />} month={month}>
+    <Page title="Overview" intro={<Greeting action={<QuickAction />} />} month={month}>
       <Loaded query={query} skeleton={skeleton}>{data => (
         <div className={`stagger transition-opacity duration-200 ${query.isPlaceholderData ? 'opacity-60' : ''}`}>
           <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"><PaydayPanel position={data.position} live={data.period.live} /><Upcoming position={data.position} /></div>

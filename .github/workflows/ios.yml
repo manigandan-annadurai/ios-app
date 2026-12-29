@@ -102,6 +102,11 @@ jobs:
           xcrun simctl openurl "$phone" 'ledgerly://add?amount=349&note=App%20closed'
           sleep 25
           xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/link-closed.png" || true
+          # The simulator has no camera, but the scanner's own controls can still be looked at.
+          xcrun simctl terminate "$phone" "$app"
+          xcrun simctl launch "$phone" "$app" -showScanner YES
+          sleep 8
+          xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/scanner.png" || true
           # Film a normal start, to see the splash screen and how it opens.
           xcrun simctl terminate "$phone" "$app"
           xcrun simctl io "$phone" recordVideo --codec h264 --force "$RUNNER_TEMP/start.mp4" & film=$!
