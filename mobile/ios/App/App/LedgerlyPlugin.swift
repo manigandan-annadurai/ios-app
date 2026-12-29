@@ -1,5 +1,6 @@
 import Capacitor
 import Foundation
+import UIKit
 import WidgetKit
 
 /// What the shared screens cannot do from a web page: the app lock, small settings and the Home Screen widget.
@@ -12,6 +13,7 @@ public class LedgerlyPlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setPreferences", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setLock", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "updateWidget", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "ready", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "reset", returnType: CAPPluginReturnPromise)
     ]
     private static let preferencesKey = "preferences"
@@ -54,6 +56,17 @@ public class LedgerlyPlugin: CAPPlugin, CAPBridgedPlugin {
             WidgetCenter.shared.reloadAllTimelines()
         }
         call.resolve()
+    }
+
+    /// The web view starts in the splash colour. Afterwards it takes the app's background, which shows behind the keyboard.
+    @objc func ready(_ call: CAPPluginCall) {
+        DispatchQueue.main.async {
+            if let hex = call.getString("color"), let color = UIColor.capacitor.color(fromHex: hex) {
+                self.bridge?.webView?.backgroundColor = color
+                self.bridge?.webView?.scrollView.backgroundColor = color
+            }
+            call.resolve()
+        }
     }
 
     @objc func reset(_ call: CAPPluginCall) {

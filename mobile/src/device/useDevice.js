@@ -14,6 +14,11 @@ const KEY = ['device']
 const load = async () => { const { preferences, ...state } = await Ledgerly.getState(); return { ...state, preferences: readPreferences(preferences) } }
 export const useDevice = () => useQuery({ queryKey: KEY, queryFn: load }).data
 
+export function useSavedDevice() {
+  const client = useQueryClient()
+  return () => client.getQueryData(KEY)
+}
+
 export function useSetLock() {
   const client = useQueryClient()
   return useMutation({ mutationFn: on => Ledgerly.setLock({ on }), onSuccess: ({ lockOn }) => client.setQueryData(KEY, old => ({ ...old, lockOn })) })

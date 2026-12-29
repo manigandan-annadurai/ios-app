@@ -23,6 +23,7 @@ import { SettingsPage } from '@app/features/settings/SettingsPage.jsx'
 import { EntryProvider, useEntry } from '@app/features/transactions/EntryProvider.jsx'
 import { TransactionsPage } from '@app/features/transactions/TransactionsPage.jsx'
 import { useSession } from '@app/lib/session.jsx'
+import { hideSplash } from './device/splash.js'
 import { DeviceSync } from './device/useDevice.js'
 import { readEntryLink } from './entryLink.js'
 
@@ -85,15 +86,18 @@ function Tabs() {
 const Plain = ({ children }) => <IonPage><IonContent><div className="pt-(--ion-safe-area-top) pb-(--ion-safe-area-bottom)">{children}</div></IonContent></IonPage>
 export function App() {
   const { user, status, error, retry } = useSession()
+  const ready = Boolean(user) || status === 'error'
+  useEffect(() => { if (ready) requestAnimationFrame(hideSplash) }, [ready])
   // Status bar text follows the app's theme, which can differ from the phone's.
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
+    if (!ready) return // light text stays while the green splash is up
     const update = () => StatusBar.setStyle({ style: document.documentElement.dataset.theme === 'dark' ? Style.Dark : Style.Light })
     update()
     const observer = new MutationObserver(update)
     observer.observe(document.documentElement, { attributeFilter: ['data-theme'] })
     return () => observer.disconnect()
-  }, [])
+  }, [ready])
   return (
     <IonApp>
       <ToastProvider>

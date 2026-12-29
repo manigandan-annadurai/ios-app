@@ -104,6 +104,6 @@ npm run test:e2e:ios
 
 ## Renaming
 
-Change `client/src/config/brand.js`, the titles in `client/index.html` and `mobile/index.html`, and `appName` in `mobile/capacitor.config.json`. In Xcode, change the display name.
+Change `client/src/config/brand.js`, the titles in `client/index.html` and `mobile/index.html`, and `appName` in `mobile/capacitor.config.json`. In Xcode, change the display name. Then run `node mobile/scripts/splash.js` to redraw the splash screen with the new name and tagline.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the money rules and security design.

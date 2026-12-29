@@ -106,6 +106,10 @@ jobs:
           xcrun simctl terminate "$phone" "$app"
           xcrun simctl spawn "$phone" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1
           xcrun simctl spawn "$phone" notifyutil -p com.apple.BiometricKit.enrollmentChanged
+          # Quick pictures of a normal start, to catch the splash screen and the change to the app.
+          xcrun simctl launch "$phone" "$app"
+          for n in 1 2 3 4; do xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/splash-$n.png" || true; done
+          xcrun simctl terminate "$phone" "$app"
           xcrun simctl launch "$phone" "$app" -appLock YES
           sleep 12
           xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/locked.png" || true

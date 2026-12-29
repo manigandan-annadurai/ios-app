@@ -315,3 +315,21 @@ test('lock and reminder settings are kept, feed the widget, and are erased', asy
   expect((await saved())?.lockOn ?? false).toBe(false)
   expect(problems).toEqual([])
 })
+for (const scheme of ['light', 'dark']) {
+  test(`the splash covers the start and then goes away, ${scheme}`, async ({ page }) => {
+    const problems = watch(page)
+    await page.emulateMedia({ colorScheme: scheme })
+    let release
+    const held = new Promise(r => { release = r })
+    await page.route('**/assets/*.js', async r => { await held; await r.continue() })
+    await page.goto('/', { waitUntil: 'commit' })
+    const splash = page.locator('#splash')
+    await expect(splash.locator('img')).toBeVisible()
+    await expect.poll(() => splash.locator('img').evaluate(i => i.naturalWidth)).toBe(900)
+    await page.screenshot({ path: `../test-results/shots-ios/splash-${scheme}.png` })
+    release()
+    await expect(page.getByRole('heading', { name: 'When do you get paid?' })).toBeVisible()
+    await expect(splash).toHaveCount(0)
+    expect(problems).toEqual([])
+  })
+}

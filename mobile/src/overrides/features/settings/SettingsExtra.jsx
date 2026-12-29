@@ -1,23 +1,32 @@
 import { useMutation } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@app/components/Button.jsx'
 import { ErrorText, Segmented } from '@app/components/Field.jsx'
 import { Section } from '@app/components/Page.jsx'
 import { ConfirmDialog } from '@app/components/Sheet.jsx'
 import { api, eraseDevice } from '@app/lib/api.js'
 import { useSession } from '@app/lib/session.jsx'
-import { resetDevice, useDevice, useSetLock, useSetPreferences } from '../../../device/useDevice.js'
+import { resetDevice, useDevice, useSavedDevice, useSetLock, useSetPreferences } from '../../../device/useDevice.js'
 
-const Switch = ({ label, note, checked, disabled, onChange }) => (
-  <label className="flex cursor-pointer items-center justify-between gap-6 py-5"><span><span className="block font-semibold">{label}</span><span className="block text-sm text-muted">{note}</span></span><input type="checkbox" className="size-5 shrink-0 accent-brand" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} /></label>
-)
+// Moves at once, then settles on what was really saved. read picks this switch's value out of the device settings.
+function Switch({ label, note, read, disabled, save }) {
+  const device = useDevice()
+  const latest = useSavedDevice()
+  const saved = read(device)
+  const [on, setOn] = useState(saved)
+  useEffect(() => setOn(saved), [saved])
+  const change = next => { setOn(next); save(next, { onSettled: () => setOn(read(latest())) }) }
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-6 py-5"><span><span className="block font-semibold">{label}</span><span className="block text-sm text-muted">{note}</span></span><input type="checkbox" className="size-5 shrink-0 accent-brand" checked={on} disabled={disabled} onChange={e => change(e.target.checked)} /></label>
+  )
+}
 function Lock({ device }) {
   const lock = useSetLock()
   const method = device.lockMethod
   return (
     <Section title="App lock">
-      <Switch label={method && method !== 'passcode' ? `Lock with ${method}` : 'Lock with your passcode'} checked={lock.isPending ? lock.variables : device.lockOn} disabled={lock.isPending || (!method && !device.lockOn)} onChange={on => lock.mutate(on)}
+      <Switch label={method && method !== 'passcode' ? `Lock with ${method}` : 'Lock with your passcode'} read={d => d.lockOn} disabled={lock.isPending || (!method && !device.lockOn)} save={lock.mutate}
         note={method ? `Asks each time you open or come back to the app.${method === 'passcode' ? '' : ' Your iPhone passcode works too.'}` : 'Set a passcode on this iPhone first.'} />
       <ErrorText>{lock.error?.message}</ErrorText>
     </Section>
@@ -25,13 +34,13 @@ function Lock({ device }) {
 }
 function Reminders({ device }) {
   const save = useSetPreferences()
-  const { bills, daysBefore, weekly } = { ...device.preferences, ...(save.isPending && save.variables) } // a switch moves at once
+  const { bills, daysBefore } = device.preferences
   return (
     <Section title="Reminders">
       <div className="divide-y">
-        <Switch label="Bills and card payments" note="At 9 am before each due date, and again on the day if it is still unpaid." checked={bills} disabled={save.isPending} onChange={v => save.mutate({ bills: v })} />
+        <Switch label="Bills and card payments" note="At 9 am before each due date, and again on the day if it is still unpaid." read={d => d.preferences.bills} disabled={save.isPending} save={(v, done) => save.mutate({ bills: v }, done)} />
         {bills && <div className="grid items-center gap-3 py-5 sm:grid-cols-2"><p className="font-semibold">Remind me</p><Segmented legend="Remind me" name="days-before" value={String(daysBefore)} onChange={v => save.mutate({ daysBefore: Number(v) })} options={[['1', '1 day before'], ['2', '2 days'], ['3', '3 days']].map(([value, label]) => ({ value, label }))} /></div>}
-        <Switch label="Weekly summary" note="Monday at 9 am. Your week is on the Overview page." checked={weekly} disabled={save.isPending} onChange={v => save.mutate({ weekly: v })} />
+        <Switch label="Weekly summary" note="Monday at 9 am. Your week is on the Overview page." read={d => d.preferences.weekly} disabled={save.isPending} save={(v, done) => save.mutate({ weekly: v }, done)} />
       </div>
       <ErrorText>{save.error?.message}</ErrorText>
     </Section>

@@ -99,20 +99,28 @@ final class AppLock: NSObject {
 private struct LockView: View {
     let unlock: () -> Void
 
+    private let mint = Color(red: 197 / 255, green: 244 / 255, blue: 216 / 255)
+
+    // The launch screen's page and artwork at the same positions, so opening a locked app does not jump.
     var body: some View {
-        ZStack {
-            Color(red: 16 / 255, green: 72 / 255, blue: 61 / 255).ignoresSafeArea()
-            VStack(spacing: 20) {
-                Image(systemName: "lock.fill").font(.system(size: 40)).accessibilityHidden(true)
-                Text("Ledgerly is locked").font(.title2.bold())
+        GeometryReader { page in
+            let middle = page.size.height / 2
+            ZStack(alignment: .topLeading) {
+                Color(red: 16 / 255, green: 72 / 255, blue: 61 / 255)
+                mint.opacity(0.25).frame(width: 1).offset(x: 55.5)
+                mint.opacity(0.25).frame(height: 1).offset(y: middle - 0.5)
+                Image("SplashArt").offset(x: 44, y: middle - 104).accessibilityLabel("Ledgerly is locked")
                 Button(action: unlock) {
-                    Text("Unlock").font(.headline).padding(.horizontal, 32).padding(.vertical, 14)
-                        .background(Color(red: 197 / 255, green: 244 / 255, blue: 216 / 255), in: RoundedRectangle(cornerRadius: 14))
+                    Label("Unlock", systemImage: "lock.fill").font(.headline).frame(maxWidth: 420).padding(.vertical, 16)
+                        .background(mint, in: RoundedRectangle(cornerRadius: 14))
                         .foregroundColor(Color(red: 13 / 255, green: 42 / 255, blue: 36 / 255))
                 }
+                .padding(.horizontal, 44)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .padding(.bottom, 64)
             }
-            .foregroundColor(.white)
         }
+        .ignoresSafeArea()
         .accessibilityAddTraits(.isModal)
     }
 }

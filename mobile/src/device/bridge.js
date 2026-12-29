@@ -9,6 +9,7 @@ const web = () => {
     setPreferences: async ({ value }) => write({ preferences: value }),
     setLock: async ({ on }) => { write({ lockOn: on }); return { lockOn: on } },
     updateWidget: async figures => write({ widget: figures }),
+    ready: async () => {},
     reset: async () => localStorage.removeItem('device')
   }
 }
