@@ -17,4 +17,18 @@ CREATE TABLE budgets (id TEXT PRIMARY KEY, month TEXT NOT NULL, categoryId TEXT 
 CREATE TABLE goals (id TEXT PRIMARY KEY, name TEXT NOT NULL, targetPaise INTEGER NOT NULL CHECK (targetPaise > 0), targetDate TEXT, note TEXT NOT NULL DEFAULT '', createdAt TEXT NOT NULL, idempotencyKey TEXT UNIQUE, requestHash TEXT);
 CREATE TABLE goal_entries (id TEXT PRIMARY KEY, goalId TEXT NOT NULL REFERENCES goals(id) ON DELETE CASCADE, kind TEXT NOT NULL CHECK (kind IN ('contribution','withdrawal')), amountPaise INTEGER NOT NULL CHECK (amountPaise > 0), accountId TEXT NOT NULL REFERENCES accounts(id), date TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', idempotencyKey TEXT UNIQUE, requestHash TEXT);
 CREATE VIEW effects AS SELECT accountId, CASE WHEN type IN ('income','refund') THEN amountPaise ELSE -amountPaise END AS deltaPaise, localDate FROM transactions UNION ALL SELECT toAccountId, amountPaise, localDate FROM transactions WHERE toAccountId IS NOT NULL;
+`, `
+DROP VIEW effects;
+CREATE TABLE transactions_next (id TEXT PRIMARY KEY, type TEXT NOT NULL CHECK (type IN ('expense','income','refund','transfer','repayment','payback')), amountPaise INTEGER NOT NULL CHECK (amountPaise > 0), occurredAt TEXT NOT NULL, localDate TEXT NOT NULL, accountId TEXT NOT NULL REFERENCES accounts(id), toAccountId TEXT REFERENCES accounts(id), categoryId TEXT REFERENCES categories(id), merchant TEXT NOT NULL DEFAULT '', note TEXT NOT NULL DEFAULT '', method TEXT NOT NULL, refundOfId TEXT REFERENCES transactions(id), occurrenceId TEXT REFERENCES occurrences(id), version INTEGER NOT NULL DEFAULT 1, createdAt TEXT NOT NULL, idempotencyKey TEXT UNIQUE, requestHash TEXT, sharedPaise INTEGER NOT NULL DEFAULT 0 CHECK (sharedPaise >= 0 AND sharedPaise <= amountPaise), shares TEXT NOT NULL DEFAULT '[]', shareOfId TEXT REFERENCES transactions(id), shareId TEXT, CHECK ((type IN ('transfer','repayment')) = (toAccountId IS NOT NULL)), CHECK ((type = 'payback') = (shareOfId IS NOT NULL)));
+INSERT INTO transactions_next (id, type, amountPaise, occurredAt, localDate, accountId, toAccountId, categoryId, merchant, note, method, refundOfId, occurrenceId, version, createdAt, idempotencyKey, requestHash) SELECT id, type, amountPaise, occurredAt, localDate, accountId, toAccountId, categoryId, merchant, note, method, refundOfId, occurrenceId, version, createdAt, idempotencyKey, requestHash FROM transactions;
+DROP TABLE transactions;
+ALTER TABLE transactions_next RENAME TO transactions;
+CREATE INDEX transactions_date ON transactions (localDate DESC, occurredAt DESC);
+CREATE INDEX transactions_account ON transactions (accountId, localDate);
+CREATE INDEX transactions_to_account ON transactions (toAccountId, localDate);
+CREATE INDEX transactions_category ON transactions (categoryId, localDate);
+CREATE INDEX transactions_occurrence ON transactions (occurrenceId);
+CREATE INDEX transactions_refund ON transactions (refundOfId);
+CREATE INDEX transactions_share ON transactions (shareOfId);
+CREATE VIEW effects AS SELECT accountId, CASE WHEN type IN ('income','refund','payback') THEN amountPaise ELSE -amountPaise END AS deltaPaise, localDate FROM transactions UNION ALL SELECT toAccountId, amountPaise, localDate FROM transactions WHERE toAccountId IS NOT NULL;
 `]

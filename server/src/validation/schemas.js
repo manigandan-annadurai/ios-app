@@ -15,7 +15,7 @@ const month = z.string('Choose a month.').refine(isMonth, 'Choose a valid month.
 const day = z.number('Choose a day.').int().min(1, 'Choose a day from 1 to 31.').max(31, 'Choose a day from 1 to 31.')
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Use a valid time.')
 const METHODS = ['upi', 'card', 'cash', 'bank', 'other']
-const TYPES = ['expense', 'income', 'refund', 'transfer', 'repayment']
+const TYPES = ['expense', 'income', 'refund', 'transfer', 'repayment', 'payback']
 
 const email = z.string('Enter your email.').trim().toLowerCase().max(254).pipe(z.email('Enter a valid email address.'))
 export const register = object({
@@ -52,7 +52,9 @@ const transactionShape = {
   type: z.enum(TYPES), amountPaise: positive, date, time: time.optional(), accountId: id('an account'),
   toAccountId: id('a destination account').nullable().default(null), categoryId: id('a category').nullable().default(null),
   merchant: optionalText(80), note: optionalText(500), method: z.enum(METHODS).default('other'),
-  refundOfId: id('the original expense').nullable().default(null)
+  refundOfId: id('the original expense').nullable().default(null),
+  shares: z.array(object({ id: id('a person').optional(), name: text('Name', 60), amountPaise: positive })).max(20, 'Split with up to 20 people.').default([]),
+  shareOfId: id('the shared expense').nullable().default(null), shareId: id('who paid you back').nullable().default(null)
 }
 const transactionRules = (v, ctx) => {
   const issue = (path, message) => ctx.addIssue({ code: 'custom', path: [path], message })
@@ -60,8 +62,15 @@ const transactionRules = (v, ctx) => {
   if (moves && !v.toAccountId) issue('toAccountId', v.type === 'repayment' ? 'Choose the card to repay.' : 'Choose a destination account.')
   if (moves && v.toAccountId === v.accountId) issue('toAccountId', 'Choose two different accounts.')
   if (moves && v.categoryId) issue('categoryId', 'Movements between accounts have no category.')
+  const payback = v.type === 'payback'
+  if (payback && v.categoryId) issue('categoryId', 'Money paid back has no category.')
+  if (payback && !(v.shareOfId && v.shareId)) issue('shareId', 'Choose who paid you back.')
+  if (!payback && (v.shareOfId || v.shareId)) issue('shareId', 'Only money paid back links to a shared expense.')
+  if (v.shares.length && v.type !== 'expense') issue('shares', 'Only expenses can be split.')
+  if (v.shares.reduce((n, s) => n + s.amountPaise, 0) > v.amountPaise) issue('shares', 'The shares add up to more than you paid.')
+  if (new Set(v.shares.map(s => s.name.toLowerCase())).size < v.shares.length) issue('shares', 'Add each person once.')
   if (!moves && v.toAccountId) issue('toAccountId', 'Only movements have a destination account.')
-  if (!moves && !v.categoryId) issue('categoryId', 'Choose a category.')
+  if (!moves && !payback && !v.categoryId) issue('categoryId', 'Choose a category.')
   if (v.type !== 'refund' && v.refundOfId) issue('refundOfId', 'Only refunds link to an expense.')
 }
 export const transaction = object(transactionShape).superRefine(transactionRules)

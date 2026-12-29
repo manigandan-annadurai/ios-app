@@ -2,20 +2,54 @@ import { useMutation } from '@tanstack/react-query'
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@app/components/Button.jsx'
+import { ErrorText, Segmented } from '@app/components/Field.jsx'
 import { Section } from '@app/components/Page.jsx'
 import { ConfirmDialog } from '@app/components/Sheet.jsx'
 import { api, eraseDevice } from '@app/lib/api.js'
 import { useSession } from '@app/lib/session.jsx'
+import { resetDevice, useDevice, useSetLock, useSetPreferences } from '../../../device/useDevice.js'
 
+const Switch = ({ label, note, checked, disabled, onChange }) => (
+  <label className="flex cursor-pointer items-center justify-between gap-6 py-5"><span><span className="block font-semibold">{label}</span><span className="block text-sm text-muted">{note}</span></span><input type="checkbox" className="size-5 shrink-0 accent-brand" checked={checked} disabled={disabled} onChange={e => onChange(e.target.checked)} /></label>
+)
+function Lock({ device }) {
+  const lock = useSetLock()
+  const method = device.lockMethod
+  return (
+    <Section title="App lock">
+      <Switch label={method && method !== 'passcode' ? `Lock with ${method}` : 'Lock with your passcode'} checked={lock.isPending ? lock.variables : device.lockOn} disabled={lock.isPending || (!method && !device.lockOn)} onChange={on => lock.mutate(on)}
+        note={method ? `Asks each time you open or come back to the app.${method === 'passcode' ? '' : ' Your iPhone passcode works too.'}` : 'Set a passcode on this iPhone first.'} />
+      <ErrorText>{lock.error?.message}</ErrorText>
+    </Section>
+  )
+}
+function Reminders({ device }) {
+  const save = useSetPreferences()
+  const { bills, daysBefore, weekly } = { ...device.preferences, ...(save.isPending && save.variables) } // a switch moves at once
+  return (
+    <Section title="Reminders">
+      <div className="divide-y">
+        <Switch label="Bills and card payments" note="At 9 am before each due date, and again on the day if it is still unpaid." checked={bills} disabled={save.isPending} onChange={v => save.mutate({ bills: v })} />
+        {bills && <div className="grid items-center gap-3 py-5 sm:grid-cols-2"><p className="font-semibold">Remind me</p><Segmented legend="Remind me" name="days-before" value={String(daysBefore)} onChange={v => save.mutate({ daysBefore: Number(v) })} options={[['1', '1 day before'], ['2', '2 days'], ['3', '3 days']].map(([value, label]) => ({ value, label }))} /></div>}
+        <Switch label="Weekly summary" note="Monday at 9 am. Your week is on the Overview page." checked={weekly} disabled={save.isPending} onChange={v => save.mutate({ weekly: v })} />
+      </div>
+      <ErrorText>{save.error?.message}</ErrorText>
+    </Section>
+  )
+}
 export function SettingsExtra() {
   const { enter } = useSession()
+  const device = useDevice()
   const [confirming, setConfirming] = useState(false)
-  const erase = useMutation({ mutationFn: async () => { await eraseDevice(); return api.get('/auth/session') }, onSuccess: enter })
+  const erase = useMutation({ mutationFn: async () => { await eraseDevice(); await resetDevice(); return api.get('/auth/session') }, onSuccess: enter })
   return (
-    <Section title="Data on this phone">
-      <p className="max-w-[60ch] py-4 text-muted">Everything you enter is stored on this phone, and in your iPhone backups if you make them. The app never sends it to a server. Deleting the app deletes it too. Export your transactions from the Transactions page to keep a copy.</p>
-      <Button look="danger" icon={Trash2} onClick={() => setConfirming(true)}>Erase all data</Button>
-      {confirming && <ConfirmDialog title="Erase all data?" action="Erase" onClose={() => { setConfirming(false); erase.reset() }} onConfirm={() => erase.mutate()} pending={erase.isPending} error={erase.error}>Every account, transaction, bill and goal on this phone will be removed. This cannot be undone.</ConfirmDialog>}
-    </Section>
+    <>
+      {device && <><Lock device={device} /><Reminders device={device} /></>}
+      <Section title="Data on this phone">
+        <p className="max-w-[60ch] py-4 text-muted">Everything you enter is stored on this phone, and in your iPhone backups if you make them. The app never sends it to a server. Deleting the app deletes it too. Export your transactions from the Transactions page to keep a copy.</p>
+        <Button look="danger" icon={Trash2} onClick={() => setConfirming(true)}>Erase all data</Button>
+        {confirming && <ConfirmDialog title="Erase all data?" action="Erase" onClose={() => { setConfirming(false); erase.reset() }} onConfirm={() => erase.mutate()} pending={erase.isPending} error={erase.error}>Every account, transaction, bill and goal on this phone will be removed. This cannot be undone.</ConfirmDialog>}
+      </Section>
+    </>
   )
 }

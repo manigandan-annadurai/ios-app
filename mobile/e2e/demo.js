@@ -21,6 +21,7 @@ export async function demoFile() {
   const cat = name => categories.find(c => c.name === name).id
   const spend = [['Dining', 'Saravana Bhavan', 42000, card], ['Groceries', 'More Supermarket', 186500, card], ['Transport', 'Chennai Metro', 6000, cash], ['Shopping', 'A very long merchant name that has to be cut short', 349900, card], ['Utilities', 'TANGEDCO', 214000, savings]]
   for (let i = 0; i < 60; i++) { const [c, merchant, amountPaise, account] = spend[i % spend.length]; await call('POST', '/transactions', { type: 'expense', amountPaise: amountPaise + i * 100, date: day(i), accountId: account.id, categoryId: cat(c), merchant }) }
+  await call('POST', '/transactions', { type: 'expense', amountPaise: 240000, date: day(1), accountId: savings.id, categoryId: cat('Dining'), merchant: 'Team dinner', shares: [{ name: 'Asha', amountPaise: 80000 }, { name: 'Ravi with a rather long full name', amountPaise: 80000 }] })
   await call('POST', '/transactions', { type: 'income', amountPaise: 9500000, date: day(28), accountId: savings.id, categoryId: cat('Salary'), merchant: 'Acme Software' })
   await call('POST', `/accounts/${card.id}/statements`, { statementDate: day(12), dueDate: addDays(today, 6), balancePaise: 3240000, minimumDuePaise: 162000 })
   await call('POST', '/transactions', { type: 'repayment', amountPaise: 1000000, date: day(3), accountId: savings.id, toAccountId: card.id })

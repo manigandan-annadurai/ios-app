@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query'
-import { ArrowLeftRight, CalendarClock, ChartNoAxesColumn, Ellipsis, LayoutDashboard, LogOut, PanelLeftClose, PanelLeftOpen, PieChart, Plus, Settings, Target, Wallet, WifiOff } from 'lucide-react'
+import { ArrowLeftRight, CalendarClock, ChartNoAxesColumn, Ellipsis, HandCoins, LayoutDashboard, LogOut, PanelLeftClose, PanelLeftOpen, PieChart, Plus, Settings, Target, Wallet, WifiOff } from 'lucide-react'
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { NavLink, Outlet, useLocation } from 'react-router'
 import { BrandMark } from '../components/BrandMark.jsx'
@@ -11,7 +11,7 @@ import { useSession } from '../lib/session.jsx'
 
 const NAV = [
   ['/', 'Overview', LayoutDashboard], ['/transactions', 'Transactions', ArrowLeftRight], ['/accounts', 'Accounts', Wallet], ['/budgets', 'Budgets', PieChart],
-  ['/bills', 'Bills & debt', CalendarClock], ['/goals', 'Goals', Target], ['/reports', 'Reports', ChartNoAxesColumn], ['/settings', 'Settings', Settings]
+  ['/bills', 'Bills & debt', CalendarClock], ['/goals', 'Goals', Target], ['/owed', 'Owed to you', HandCoins], ['/reports', 'Reports', ChartNoAxesColumn], ['/settings', 'Settings', Settings]
 ]
 const PRIMARY = ['/', '/transactions', '/bills']
 

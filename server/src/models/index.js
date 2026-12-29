@@ -67,7 +67,7 @@ export const Category = define('Category', {
 
 export const Transaction = define('Transaction', {
   userId: owner,
-  type: { type: String, enum: ['expense', 'income', 'refund', 'transfer', 'repayment'], required: true },
+  type: { type: String, enum: ['expense', 'income', 'refund', 'transfer', 'repayment', 'payback'], required: true },
   amountPaise: paise({ min: 1 }),
   occurredAt: { type: Date, required: true },
   localDate: { type: String, required: true },
@@ -79,6 +79,10 @@ export const Transaction = define('Transaction', {
   method: { type: String, enum: ['upi', 'card', 'cash', 'bank', 'other'], default: 'other' },
   refundOfId: { type: ObjectId, default: null },
   occurrenceId: { type: ObjectId, default: null },
+  sharedPaise: paise({ min: 0, required: false, default: 0 }),
+  shares: [{ name: { type: String, required: true }, amountPaise: paise({ min: 1 }) }],
+  shareOfId: { type: ObjectId, default: null },
+  shareId: { type: ObjectId, default: null },
   effects: [{ _id: false, accountId: owner, deltaPaise: paise() }],
   version: { type: Number, default: 1 },
   ...idempotent
@@ -88,6 +92,8 @@ export const Transaction = define('Transaction', {
   [{ userId: 1, categoryId: 1, localDate: -1 }],
   [{ userId: 1, occurrenceId: 1 }],
   [{ userId: 1, refundOfId: 1 }],
+  [{ userId: 1, shareOfId: 1 }],
+  [{ userId: 1, sharedPaise: 1 }],
   idempotencyIndex
 ])
 

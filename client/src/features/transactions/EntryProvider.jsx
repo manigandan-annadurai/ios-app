@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useState } from 'react'
 import { useToast } from '../../components/Toast.jsx'
+import { BudgetWatch } from '../budgets/BudgetWatch.jsx'
 import { TransactionSheet } from './TransactionSheet.jsx'
 
 const EntryContext = createContext(() => {})
@@ -13,6 +14,7 @@ export function EntryProvider({ children }) {
   return (
     <EntryContext value={open}>
       {children}
+      <BudgetWatch />
       {entry && <TransactionSheet key={entry.id} {...entry.options} open={open} onClose={() => setEntry(null)} onSaved={text => { setEntry(null); toast(text) }} />}
     </EntryContext>
   )

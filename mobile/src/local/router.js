@@ -22,7 +22,7 @@ const ROUTES = [
   ['DELETE', '/accounts/:id/statements/:childId', r => l.deleteStatement(r.db, r.id, r.childId)],
   ['GET', '/categories', r => l.listCategories(r.db)], ['POST', '/categories', r => l.createCategory(r.db, r.input), v.category],
   ['PATCH', '/categories/:id', r => l.updateCategory(r.db, r.id, r.input), v.categoryUpdate], ['DELETE', '/categories/:id', r => l.deleteCategory(r.db, r.id)],
-  ['GET', '/transactions', r => l.listTransactions(r.db, r.input), v.transactionFilters], ['GET', '/transactions/defaults', r => l.entryDefaults(r.db)],
+  ['GET', '/transactions', r => l.listTransactions(r.db, r.input), v.transactionFilters], ['GET', '/owed', r => l.loadOwed(r.db)], ['GET', '/transactions/defaults', r => l.entryDefaults(r.db)],
   ['GET', '/transactions/export.csv', r => l.exportTransactions(r.db, r.input), v.exportFilters],
   ['POST', '/transactions', r => l.createTransaction(r.db, r.input, r.key), v.transaction], ['GET', '/transactions/:id', r => l.getTransaction(r.db, r.id)],
   ['PUT', '/transactions/:id', r => l.updateTransaction(r.db, r.id, r.input), v.transactionUpdate], ['DELETE', '/transactions/:id', r => l.deleteTransaction(r.db, r.id)],

@@ -1,0 +1,69 @@
+import { App as Device } from '@capacitor/app'
+import { Capacitor } from '@capacitor/core'
+import { LocalNotifications } from '@capacitor/local-notifications'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useEffect } from 'react'
+import { useNavigate } from 'react-router'
+import { useApi } from '@app/lib/queries.js'
+import { useSession } from '@app/lib/session.jsx'
+import { Ledgerly } from './bridge.js'
+import { planReminders, readPreferences, widgetFigures } from './plan.js'
+
+const native = Capacitor.isNativePlatform()
+const KEY = ['device']
+const load = async () => { const { preferences, ...state } = await Ledgerly.getState(); return { ...state, preferences: readPreferences(preferences) } }
+export const useDevice = () => useQuery({ queryKey: KEY, queryFn: load }).data
+
+export function useSetLock() {
+  const client = useQueryClient()
+  return useMutation({ mutationFn: on => Ledgerly.setLock({ on }), onSuccess: ({ lockOn }) => client.setQueryData(KEY, old => ({ ...old, lockOn })) })
+}
+// Asks for permission the first time a reminder is switched on.
+export function useSetPreferences() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: async change => {
+      const preferences = { ...client.getQueryData(KEY).preferences, ...change }
+      if (native && (change.bills || change.weekly) && (await LocalNotifications.requestPermissions()).display !== 'granted') throw new Error('Notifications are off for Ledgerly. Turn them on in the iPhone Settings app, under Notifications.')
+      await Ledgerly.setPreferences({ value: JSON.stringify(preferences) })
+      return preferences
+    },
+    onSuccess: preferences => client.setQueryData(KEY, old => ({ ...old, preferences }))
+  })
+}
+export async function resetDevice() {
+  if (native) await LocalNotifications.cancelAll()
+  await Ledgerly.reset()
+}
+
+let working = Promise.resolve()
+// One at a time, so an older plan can never land after a newer one.
+const queued = work => { working = working.then(work).catch(err => console.error('Device update failed', err?.message)) }
+async function schedule(reminders) {
+  if (!native) return
+  await LocalNotifications.cancelAll()
+  if (!reminders.length || (await LocalNotifications.checkPermissions()).display !== 'granted') return
+  await LocalNotifications.schedule({ notifications: reminders.map(({ id, title, body, at, path }) => ({ id, title, body, schedule: { at }, extra: { path } })) })
+}
+
+// Keeps reminders and the widget in step with the records. Every saved change reloads these queries.
+export function DeviceSync() {
+  const { user } = useSession()
+  const client = useQueryClient()
+  const navigate = useNavigate()
+  const preferences = useDevice()?.preferences
+  const bills = useApi('/bills').data
+  const position = useApi('/overview').data?.position
+  useEffect(() => {
+    if (!preferences || !bills) return
+    queued(() => schedule(planReminders({ preferences, obligations: bills.obligations, today: bills.today, now: new Date(), hideAmounts: user.hideAmounts })))
+  }, [preferences, bills, user.hideAmounts])
+  useEffect(() => { if (position) queued(() => Ledgerly.updateWidget(widgetFigures({ position, hideAmounts: user.hideAmounts }))) }, [position, user.hideAmounts])
+  useEffect(() => {
+    // The day may have changed while the app was away.
+    const back = Device.addListener('appStateChange', ({ isActive }) => { if (isActive) client.invalidateQueries({ predicate: q => q.queryKey[0] !== 'session' }) })
+    const tapped = native && LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => { const path = notification.extra?.path; if (['/bills', '/overview'].includes(path)) navigate(path) })
+    return () => { for (const l of [back, tapped]) if (l) l.then(x => x.remove()) }
+  }, [client, navigate])
+  return null
+}

@@ -4,8 +4,9 @@ import { formatInr } from '@domain/money.js'
 import { comparisonPeriod, compareCategories, cumulative } from '@domain/period.js'
 import { schedule } from '@domain/recurrence.js'
 import { describeBudgets, describeGoal, describeObligations, describePosition, describeSchedule, heldIn, isIncoming } from '@domain/views.js'
+import { describeWeek, weekPeriods } from '@domain/week.js'
 import { conflict, invalid, notFound } from '@server/http/errors.js'
-import { createOnce, createTransaction, currentStatements, listAccounts, profile, today } from './ledger.js'
+import { createOnce, createTransaction, currentStatements, listAccounts, loadOwed, profile, today } from './ledger.js'
 import { newId } from './database.js'
 
 // Commitments and their dates
@@ -123,7 +124,7 @@ export async function paymentCandidates(db, id) {
 }
 
 // Spending
-const NET = `SUM(CASE type WHEN 'expense' THEN amountPaise ELSE -amountPaise END)`
+const NET = `SUM(CASE type WHEN 'expense' THEN amountPaise - sharedPaise ELSE -amountPaise END)`
 const SPENDING = `FROM transactions WHERE type IN ('expense', 'refund') AND localDate BETWEEN ? AND ?`
 const byCategory = (db, from, to) => db.all(`SELECT categoryId, ${NET} AS netPaise, COUNT(*) AS count ${SPENDING} GROUP BY categoryId ORDER BY netPaise DESC`, from, to)
 const byDay = async (db, from, to) => new Map((await db.all(`SELECT localDate, ${NET} AS net ${SPENDING} GROUP BY localDate`, from, to)).map(r => [r.localDate, r.net]))
@@ -131,10 +132,16 @@ async function compareSpending(db, month) {
   const period = comparisonPeriod(month, await today(db))
   return compareCategories({ period, now: await byCategory(db, period.from, period.to), before: await byCategory(db, period.previousFrom, period.previousTo), categories: await db.all('SELECT * FROM categories') })
 }
+async function weeklySummary(db) {
+  const categories = await db.all('SELECT id, name FROM categories')
+  const of = async (period, live) => describeWeek({ period, live, categories, now: await byCategory(db, period.from, period.to), before: await byCategory(db, period.previousFrom, period.previousTo) })
+  const { current, last } = weekPeriods(await today(db))
+  return { current: await of(current, true), last: await of(last, false) }
+}
 async function monthlyTotals(db, lastMonth, count) {
   const first = addMonths(lastMonth, 1 - count)
   const range = [monthStart(first), monthEnd(lastMonth)]
-  const types = await db.all('SELECT substr(localDate, 1, 7) AS month, type, SUM(amountPaise) AS total FROM transactions WHERE localDate BETWEEN ? AND ? GROUP BY month, type', ...range)
+  const types = await db.all('SELECT substr(localDate, 1, 7) AS month, type, SUM(amountPaise - sharedPaise) AS total FROM transactions WHERE localDate BETWEEN ? AND ? GROUP BY month, type', ...range)
   const cash = await db.all(`SELECT substr(e.localDate, 1, 7) AS month, SUM(e.deltaPaise) AS total FROM effects e JOIN accounts a ON a.id = e.accountId WHERE a.type IN ('cash', 'savings') AND e.localDate BETWEEN ? AND ? GROUP BY month`, ...range)
   return Array.from({ length: count }, (_, i) => {
     const month = addMonths(first, i)
@@ -158,7 +165,8 @@ export async function loadOverview(db, requested) {
     month, ...comparison, monthTotals, recent: recent.map(({ requestHash, ...t }) => t),
     position: describePosition({ today: await today(db), paydayDay: (await profile(db)).paydayDay, accounts: await listAccounts(db), obligations }),
     series: cumulative({ period, now: await byDay(db, period.from, period.to), before: await byDay(db, period.previousFrom, period.previousTo) }),
-    budgetAlerts: (await listBudgets(db, month)).items.filter(b => b.status !== 'ok'), hasTransactions: Boolean(await db.get('SELECT id FROM transactions LIMIT 1'))
+    budgetAlerts: (await listBudgets(db, month)).items.filter(b => b.status !== 'ok'), hasTransactions: Boolean(await db.get('SELECT id FROM transactions LIMIT 1')),
+    week: await weeklySummary(db), owedPaise: (await loadOwed(db)).totalPaise
   }
 }
 export async function loadReport(db, { month: requested, months }) {

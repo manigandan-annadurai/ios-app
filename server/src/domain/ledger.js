@@ -9,14 +9,16 @@ export function effectsFor({ type, amountPaise, accountId, toAccountId }) {
   switch (type) {
     case 'expense': return [{ accountId, deltaPaise: -amountPaise }]
     case 'income':
-    case 'refund': return [{ accountId, deltaPaise: amountPaise }]
+    case 'refund':
+    case 'payback': return [{ accountId, deltaPaise: amountPaise }]
     case 'transfer':
     case 'repayment': return [{ accountId, deltaPaise: -amountPaise }, { accountId: toAccountId, deltaPaise: amountPaise }]
     default: throw new Error(`Unknown transaction type ${type}`)
   }
 }
 
-export const spendingOf = t => t.type === 'expense' ? t.amountPaise : t.type === 'refund' ? -t.amountPaise : 0
+// Money other people owe for a shared expense is not your spending.
+export const spendingOf = t => t.type === 'expense' ? t.amountPaise - (t.sharedPaise ?? 0) : t.type === 'refund' ? -t.amountPaise : 0
 export const netSpending = transactions => sum(transactions.map(spendingOf))
 
 // Credit cards open with money owed, which is a negative balance.

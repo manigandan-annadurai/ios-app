@@ -7,6 +7,9 @@ import { describe, METHODS, TYPES } from './labels.js'
 
 const Glyph = ({ t, names }) => <span className="grid size-9 shrink-0 place-items-center rounded-full bg-sunken text-brand"><CategoryIcon name={names.category(t.categoryId)?.icon} type={t.type} /></span>
 
+// A split payment shows what left the account, then the part that is yours.
+const Amount = ({ t }) => <span className="text-right"><SignedMoney transaction={t} />{t.sharedPaise > 0 && <span className="block text-xs text-muted">your share <Money paise={t.amountPaise - t.sharedPaise} /></span>}</span>
+
 // A table on wide screens, and lists grouped by day on narrow ones.
 export function TransactionList({ items, showYear }) {
   const names = useNames()
@@ -30,7 +33,7 @@ export function TransactionList({ items, showYear }) {
                 <td className="text-muted">{moves ? TYPES[t.type] : sub}</td>
                 <td className="text-muted">{moves ? sub : names.account(t.accountId)?.name}</td>
                 <td className="hidden text-muted lg:table-cell">{moves ? '' : METHODS[t.method]}</td>
-                <td className="pr-0! text-right"><SignedMoney transaction={t} /></td>
+                <td className="pr-0! text-right"><Amount t={t} /></td>
               </tr>
             )
           })}
@@ -49,7 +52,7 @@ export function TransactionList({ items, showYear }) {
                     <button type="button" onClick={() => edit(t)} className="flex w-full items-center gap-3 py-3 text-left">
                       <Glyph t={t} names={names} />
                       <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{title}</span><span className="block truncate text-sm text-muted">{['transfer', 'repayment'].includes(t.type) ? sub : [sub !== title && sub, account].filter(Boolean).join(', ')}</span></span>
-                      <SignedMoney transaction={t} />
+                      <Amount t={t} />
                     </button>
                   </li>
                 )

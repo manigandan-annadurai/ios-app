@@ -197,6 +197,78 @@ test('reports separate cash flow from spending', async () => {
   assert.deepEqual(report.trend.at(-1), { month: '2037-03', incomePaise: R(9000), netSpendingPaise: R(600), cashFlowPaise: R(8800) })
   assert.match(report.insights[0].text, /nothing to compare/)
 })
+
+test('a split payment counts only your share and tracks what friends owe', async () => {
+  const u = await newUser()
+  const bank = await u.account('Bank', 'savings', R(5000))
+  const card = await u.account('Card', 'credit', 0, R(100000))
+  await u.ok('PUT', '/budgets', { month: '2037-03', categoryId: u.cat('Dining'), limitPaise: R(1000) })
+  const split = { type: 'expense', amountPaise: R(1200), accountId: bank.id, categoryId: u.cat('Dining'), merchant: 'Saravana Bhavan', shares: [{ name: 'Asha', amountPaise: R(500) }, { name: 'Ravi', amountPaise: R(300) }] }
+  const dinner = await u.post(split)
+  assert.equal((await u.accounts()).Bank.balancePaise, R(3800))
+  let o = await u.overview()
+  assert.deepEqual([o.totals.currentPaise, o.monthTotals.netSpendingPaise, o.monthTotals.cashFlowPaise, o.owedPaise], [R(400), R(400), R(-1200), R(800)])
+  assert.equal((await u.ok('GET', '/budgets?month=2037-03')).items[0].spentPaise, R(400))
+  assert.equal((await u.ok('GET', '/transactions?types=expense')).netSpendingPaise, R(400))
+
+  const asha = dinner.shares.find(s => s.name === 'Asha')
+  const payback = { type: 'payback', amountPaise: R(200), accountId: bank.id, shareOfId: dinner.id, shareId: asha.id, method: 'upi' }
+  const first = await u.post(payback, 'payback-key-1')
+  assert.equal((await u.post(payback, 'payback-key-1')).id, first.id)
+  assert.equal(first.merchant, 'Asha')
+  const bad = async (more, status = 422) => assert.equal((await u.call('POST', '/transactions', { ...payback, date: TODAY, ...more })).status, status)
+  await bad({ amountPaise: R(301) })
+  await bad({ accountId: card.id })
+  await bad({ date: '2037-03-09' })
+  await bad({ shareId: bank.id })
+  await bad({ categoryId: u.cat('Dining') })
+  o = await u.overview()
+  assert.deepEqual([o.position.liquidPaise, o.totals.currentPaise, o.monthTotals.incomePaise, o.owedPaise], [R(4000), R(400), 0, R(600)])
+  const owed = await u.ok('GET', '/owed')
+  assert.deepEqual(owed.people.map(p => [p.name, p.remainingPaise]), [['Asha', R(300)], ['Ravi', R(300)]])
+  assert.deepEqual([owed.people[0].items[0].paidPaise, owed.people[0].items[0].merchant], [R(200), 'Saravana Bhavan'])
+
+  const { id, version } = dinner
+  const edit = (shares, more = {}) => u.call('PUT', `/transactions/${id}`, { ...split, date: TODAY, version, shares, ...more })
+  const ravi = dinner.shares.find(s => s.name === 'Ravi')
+  assert.equal((await edit([{ id: ravi.id, name: 'Ravi', amountPaise: R(300) }])).status, 422)
+  assert.equal((await edit([{ id: asha.id, name: 'Asha', amountPaise: R(199) }])).status, 422)
+  assert.equal((await edit([], { type: 'income', categoryId: u.cat('Salary') })).status, 422)
+  assert.equal((await u.call('DELETE', `/transactions/${id}`)).status, 409)
+  assert.equal((await edit([{ id: asha.id, name: 'Asha', amountPaise: R(500) }])).status, 200)
+  assert.equal((await u.overview()).totals.currentPaise, R(700))
+  const refund = { type: 'refund', accountId: bank.id, categoryId: u.cat('Dining'), refundOfId: id, date: TODAY }
+  assert.equal((await u.call('POST', '/transactions', { ...refund, amountPaise: R(701) })).status, 422)
+  await u.ok('DELETE', `/transactions/${first.id}`)
+  assert.equal((await u.ok('GET', '/owed')).totalPaise, R(500))
+  for (const shares of [[{ name: 'A', amountPaise: R(1201) }], [{ name: 'A', amountPaise: 1 }, { name: 'a', amountPaise: 1 }], [{ id: bank.id, name: 'A', amountPaise: 1 }]]) {
+    assert.equal((await u.call('POST', '/transactions', { ...split, date: TODAY, shares })).status, 422)
+  }
+})
+
+test('shops are remembered as they were last recorded', async () => {
+  const u = await newUser()
+  const bank = await u.account('Bank', 'savings', R(5000))
+  const cash = await u.account('Cash', 'cash', R(5000))
+  await u.post({ type: 'expense', amountPaise: 100, accountId: bank.id, categoryId: u.cat('Groceries'), merchant: 'Swiggy', method: 'upi' })
+  await u.post({ type: 'expense', amountPaise: 100, accountId: cash.id, categoryId: u.cat('Dining'), merchant: ' SWIGGY ', method: 'cash' })
+  const { shops } = await u.ok('GET', '/transactions/defaults')
+  assert.deepEqual(shops, [{ key: 'swiggy', categoryId: u.cat('Dining'), accountId: cash.id, method: 'cash' }])
+})
+
+test('the weekly summary compares the same days', async () => {
+  const u = await newUser()
+  const bank = await u.account('Bank', 'savings', R(50000))
+  const spend = (date, amount, category = 'Dining') => u.post({ type: 'expense', amountPaise: R(amount), accountId: bank.id, categoryId: u.cat(category), date })
+  assert.match((await u.overview()).week.current.text, /not spent anything/)
+  // TODAY is a Tuesday, so this week is 9 to 10 March.
+  await spend(TODAY, 2000); await spend('2037-03-09', 1200, 'Transport')
+  await spend('2037-03-03', 2600); await spend('2037-03-04', 900)
+  const { current, last } = (await u.overview()).week
+  assert.deepEqual([current.from, current.to, current.spentPaise, current.previousPaise], ['2037-03-09', TODAY, R(3200), R(2600)])
+  assert.equal(current.text, 'You spent ₹3,200.00, ₹600.00 more than the same days last week. Dining was the largest part, at ₹2,000.00.'.replaceAll('.00', current.text.includes('.00') ? '.00' : ''))
+  assert.deepEqual([last.from, last.to, last.spentPaise, last.hasPrevious], ['2037-03-02', '2037-03-08', R(3500), false])
+})
 }
 
 // Shortcuts over { call, ok }, whichever backend answers.

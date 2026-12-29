@@ -111,11 +111,18 @@ export function describeGoal(goal, today) {
   }
 }
 
-// Entry defaults come from history. `recent` is expenses, newest first.
-export function describeDefaults(recent) {
+// Entry defaults come from history. `expenses` is newest first. shops holds how each shop was last recorded.
+export function describeDefaults(expenses) {
+  const recent = expenses.slice(0, 60)
+  const shops = new Map()
+  for (const e of expenses) {
+    const key = shopKey(e.merchant)
+    if (key && !shops.has(key)) shops.set(key, { key, categoryId: String(e.categoryId), accountId: String(e.accountId), method: e.method })
+  }
   const unique = values => [...new Set(values.filter(Boolean).map(String))]
   return {
     accountId: recent[0] ? String(recent[0].accountId) : null, method: recent[0]?.method ?? 'upi',
-    categoryIds: unique(recent.map(r => r.categoryId)).slice(0, 6), merchants: unique(recent.map(r => r.merchant)).slice(0, 20)
+    categoryIds: unique(recent.map(r => r.categoryId)).slice(0, 6), merchants: unique(recent.map(r => r.merchant)).slice(0, 20), shops: [...shops.values()].slice(0, 200)
   }
 }
+export const shopKey = name => name.trim().replace(/\s+/g, ' ').toLowerCase()

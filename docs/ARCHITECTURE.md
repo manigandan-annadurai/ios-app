@@ -18,6 +18,7 @@
 - One transaction document is one event. It embeds its account effects, so a transfer (`-x`, `+x`) is written, edited or deleted atomically without a multi-document transaction.
 - Balance = opening amount + sum of effects. A credit card holds a negative balance, and outstanding is that balance negated.
 - Net spending = expenses - refunds. Transfers and repayments never count.
+- A split expense lists what other people owe (`shares`). The full amount leaves the account, and only the rest counts as spending and towards budgets. A `payback` transaction points at one share, raises the account and is neither income nor spending. What people owe is never part of the available figure.
 - Liquid accounts are cash and savings.
 
 ### Scheduled versus posted
@@ -56,3 +57,5 @@ Argon2id, opaque session tokens (only a SHA-256 hash is stored, with a TTL index
 - There is one person per phone, so there is no sign-in, session or owner id.
 - `server/tests/finance-suite.js` runs against both, so the two cannot drift apart unnoticed.
 - Ionic keeps earlier pages alive. Shared screens must not assume they remount on navigation.
+- The lock, widget and small settings are native Swift in `mobile/ios/App`, reached through the `Ledgerly` plugin. `mobile/src/device/plan.js` decides what to remind about and what the widget shows.
+- Schema updates run with foreign keys off, as SQLite requires for rebuilding a table, and every reference is checked before the update is committed.

@@ -72,6 +72,7 @@ api.patch('/categories/:id', body(v.categoryUpdate), send(req => categories.upda
 api.delete('/categories/:id', send(req => categories.deleteCategory(req.userId, req.params.id)))
 
 api.get('/transactions', query(v.transactionFilters), send(req => transactions.listTransactions(req.userId, req.filters)))
+api.get('/owed', send(req => transactions.loadOwed(req.userId)))
 api.get('/transactions/defaults', send(req => transactions.entryDefaults(req.userId)))
 api.get('/transactions/export.csv', query(v.exportFilters), async (req, res) => {
   const [rows, accountList, categoryList] = await Promise.all([

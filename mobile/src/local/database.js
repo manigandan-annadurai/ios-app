@@ -7,9 +7,10 @@ const INTERNAL = ['idempotencyKey', 'nameKey']
 const clean = row => {
   for (const key of BOOLEANS) if (key in row) row[key] = Boolean(row[key])
   for (const key of INTERNAL) delete row[key]
+  if (typeof row.shares === 'string') row.shares = JSON.parse(row.shares)
   return row
 }
-const bind = values => values.map(v => v === undefined ? null : typeof v === 'boolean' ? Number(v) : v)
+const bind = values => values.map(v => v === undefined ? null : Array.isArray(v) ? JSON.stringify(v) : typeof v === 'boolean' ? Number(v) : v)
 
 // 24 hex characters, starting with the time, so ids sort by creation and match the shared validation.
 let counter = 0
@@ -52,12 +53,18 @@ export async function openDatabase(driver) {
     return result
   }
   async function prepare() {
-    await driver.script('PRAGMA foreign_keys = ON;')
     const version = await db.value('PRAGMA user_version') ?? 0
     if (version > MIGRATIONS.length) throw new AppError(500, 'newer_data', 'This data was saved by a newer version of the app. Update the app to open it.')
+    // Rebuilding a table needs the reference checks off, so they run once at the end of each step instead.
+    if (version < MIGRATIONS.length) await driver.script('PRAGMA foreign_keys = OFF;')
     for (let v = version; v < MIGRATIONS.length; v++) {
-      await transact(async () => { for (const statement of MIGRATIONS[v].split(';\n').map(s => s.trim()).filter(Boolean)) await driver.script(`${statement.replace(/;$/, '')};`) ; await driver.script(`PRAGMA user_version = ${v + 1};`) })
+      await transact(async () => {
+        for (const statement of MIGRATIONS[v].split(';\n').map(s => s.trim()).filter(Boolean)) await driver.script(`${statement.replace(/;$/, '')};`)
+        if ((await db.all('PRAGMA foreign_key_check')).length) throw new Error('The update would break links between records.')
+        await driver.script(`PRAGMA user_version = ${v + 1};`)
+      })
     }
+    await driver.script('PRAGMA foreign_keys = ON;')
     if (!await db.get('SELECT id FROM profile')) {
       await transact(async () => {
         await db.run('INSERT INTO profile (id, name, timezone, currency) VALUES (1, ?, ?, ?)', 'Me', 'Asia/Kolkata', 'INR')

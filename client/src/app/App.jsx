@@ -15,6 +15,7 @@ const AccountDetail = page(() => import('../features/accounts/AccountPage.jsx'),
 const Budgets = page(() => import('../features/budgets/BudgetsPage.jsx'), 'BudgetsPage')
 const Bills = page(() => import('../features/bills/BillsPage.jsx'), 'BillsPage')
 const Goals = page(() => import('../features/goals/GoalsPage.jsx'), 'GoalsPage')
+const Owed = page(() => import('../features/owed/OwedPage.jsx'), 'OwedPage')
 const Reports = page(() => import('../features/reports/ReportsPage.jsx'), 'ReportsPage')
 const Settings = page(() => import('../features/settings/SettingsPage.jsx'), 'SettingsPage')
 
@@ -49,6 +50,7 @@ export function App() {
           <Route path="budgets" element={<Budgets />} />
           <Route path="bills" element={<Bills />} />
           <Route path="goals" element={<Goals />} />
+          <Route path="owed" element={<Owed />} />
           <Route path="reports" element={<Reports />} />
           <Route path="settings" element={<Settings />} />
         </Route>

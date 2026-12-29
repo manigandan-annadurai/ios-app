@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test'
 import { signInDemo, watchErrors } from './helpers.js'
 
-const PAGES = ['/', '/transactions', '/accounts', '/budgets', '/bills', '/goals', '/reports', '/settings']
+const PAGES = ['/', '/transactions', '/accounts', '/budgets', '/bills', '/goals', '/owed', '/reports', '/settings']
 for (const [width, height, scheme] of [[390, 844, 'light'], [768, 1024, 'light'], [1440, 900, 'light'], [1440, 900, 'dark'], [390, 844, 'dark']]) {
   test(`no clipping or overflow at ${width}px, ${scheme}`, async ({ page }) => {
     const errors = watchErrors(page)

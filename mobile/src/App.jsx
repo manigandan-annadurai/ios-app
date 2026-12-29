@@ -3,7 +3,7 @@ import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { IonApp, IonContent, IonLabel, IonPage, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react'
 import { IonReactRouter } from '@ionic/react-router'
-import { ArrowLeftRight, CalendarClock, ChartNoAxesColumn, ChevronRight, Ellipsis, LayoutDashboard, PieChart, Plus, Settings, Target, Wallet } from 'lucide-react'
+import { ArrowLeftRight, CalendarClock, ChartNoAxesColumn, ChevronRight, Ellipsis, HandCoins, LayoutDashboard, PieChart, Plus, Settings, Target, Wallet } from 'lucide-react'
 import { useEffect } from 'react'
 import { Link, Navigate, Route } from 'react-router'
 import { BrandMark } from '@app/components/BrandMark.jsx'
@@ -17,17 +17,19 @@ import { BudgetsPage } from '@app/features/budgets/BudgetsPage.jsx'
 import { GoalsPage } from '@app/features/goals/GoalsPage.jsx'
 import { OnboardingPage } from '@app/features/onboarding/OnboardingPage.jsx'
 import { OverviewPage } from '@app/features/overview/OverviewPage.jsx'
+import { OwedPage } from '@app/features/owed/OwedPage.jsx'
 import { ReportsPage } from '@app/features/reports/ReportsPage.jsx'
 import { SettingsPage } from '@app/features/settings/SettingsPage.jsx'
 import { EntryProvider, useEntry } from '@app/features/transactions/EntryProvider.jsx'
 import { TransactionsPage } from '@app/features/transactions/TransactionsPage.jsx'
 import { useSession } from '@app/lib/session.jsx'
+import { DeviceSync } from './device/useDevice.js'
 import { readEntryLink } from './entryLink.js'
 
 // The browser preview has no app links, so it takes one from the address: /?link=ledgerly://add
 const previewLink = Capacitor.isNativePlatform() ? null : new URLSearchParams(location.search).get('link')
 
-const MORE = [['/accounts', 'Accounts', Wallet], ['/budgets', 'Budgets', PieChart], ['/goals', 'Goals', Target], ['/reports', 'Reports', ChartNoAxesColumn], ['/settings', 'Settings', Settings]]
+const MORE = [['/accounts', 'Accounts', Wallet], ['/budgets', 'Budgets', PieChart], ['/goals', 'Goals', Target], ['/owed', 'Owed to you', HandCoins], ['/reports', 'Reports', ChartNoAxesColumn], ['/settings', 'Settings', Settings]]
 const MorePage = () => (
   <Page title="More">
     <ul className="divide-y border-y">{MORE.map(([to, text, Icon]) => (
@@ -65,6 +67,7 @@ function Tabs() {
         <Route path="/accounts/:id" element={<AccountPage />} />
         <Route path="/budgets" element={<BudgetsPage />} />
         <Route path="/goals" element={<GoalsPage />} />
+        <Route path="/owed" element={<OwedPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/overview" replace />} />
@@ -96,7 +99,7 @@ export function App() {
       <ToastProvider>
         {!user ? <Plain><div className="px-6 py-12"><BrandMark /><div className="mt-8">{status === 'error' ? <LoadError error={error} retry={retry} /> : <LoadingRows rows={3} />}</div></div></Plain>
           : !user.onboarded ? <Plain><OnboardingPage /></Plain>
-            : <IonReactRouter><EntryProvider><EntryLinks /><Tabs /></EntryProvider></IonReactRouter>}
+            : <IonReactRouter><EntryProvider><EntryLinks /><DeviceSync /><Tabs /></EntryProvider></IonReactRouter>}
       </ToastProvider>
     </IonApp>
   )

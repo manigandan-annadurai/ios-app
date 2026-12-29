@@ -78,6 +78,17 @@ function BudgetAlerts({ data }) {
     ))}</ul>
   )
 }
+function Week({ data }) {
+  const { sentence } = useMoney()
+  if (!data.period.live || !data.hasTransactions) return null
+  return (
+    <Section title="Your week" className="mt-8">
+      <dl className="grid gap-x-10 gap-y-3 pt-4 md:grid-cols-2">{[['This week so far', data.week.current], ['Last week', data.week.last]].map(([label, w]) => (
+        <div key={label}><dt className="text-sm font-semibold text-muted">{label}, {formatDate(w.from)}{w.to !== w.from && ` to ${formatDate(w.to)}`}</dt><dd className="mt-0.5">{sentence(w.text)}</dd></div>
+      ))}</dl>
+    </Section>
+  )
+}
 export function OverviewPage() {
   const month = useMonth()
   const openEntry = useEntry()
@@ -89,6 +100,8 @@ export function OverviewPage() {
         <div className={query.isPlaceholderData ? 'opacity-60' : ''}>
           <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"><PaydayPanel position={data.position} live={data.period.live} /><Upcoming position={data.position} /></div>
           <BudgetAlerts data={data} />
+          {data.owedPaise > 0 && <p className="mt-8 flex flex-wrap items-center justify-between gap-x-4 border-y py-2.5"><span>People owe you <Money paise={data.owedPaise} className="font-semibold" /></span>{more('/owed', 'See who')}</p>}
+          <Week data={data} />
           {!data.hasTransactions ? (
             <div className="mt-8 border-t"><Empty icon={ReceiptText} title="Log your first transaction" action={<Button onClick={() => openEntry()}>Add transaction</Button>}>Your spending line, categories and recent activity build up from here.</Empty></div>
           ) : <>

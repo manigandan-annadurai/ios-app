@@ -1,8 +1,11 @@
 import { addMonths, monthEnd, monthStart } from '../domain/dates.js'
 import { comparisonPeriod, compareCategories, cumulative } from '../domain/period.js'
+import { describeWeek, weekPeriods } from '../domain/week.js'
 import { Account, Category, Transaction } from '../models/index.js'
 
-const NET = { $sum: { $cond: [{ $eq: ['$type', 'expense'] }, '$amountPaise', { $multiply: ['$amountPaise', -1] }] } }
+// What people owe you for a shared expense is left out. Only expenses have a shared part.
+export const OWN = { $subtract: ['$amountPaise', { $ifNull: ['$sharedPaise', 0] }] }
+const NET = { $sum: { $cond: [{ $eq: ['$type', 'expense'] }, OWN, { $multiply: ['$amountPaise', -1] }] } }
 const spending = (userId, from, to) => ({ $match: { userId, type: { $in: ['expense', 'refund'] }, localDate: { $gte: from, $lte: to } } })
 
 export async function spendingByCategory(userId, from, to) {
@@ -22,6 +25,13 @@ export async function compareSpending(userId, month, today) {
   return compareCategories({ now, before, categories, period })
 }
 
+export async function weeklySummary(userId, today) {
+  const categories = await Category.find({ userId }).lean()
+  const of = async (period, live) => describeWeek({ period, live, categories, now: await spendingByCategory(userId, period.from, period.to), before: await spendingByCategory(userId, period.previousFrom, period.previousTo) })
+  const { current, last } = weekPeriods(today)
+  return { current: await of(current, true), last: await of(last, false) }
+}
+
 export async function cumulativeSeries(userId, period) {
   const [now, before] = await Promise.all([spendingByDay(userId, period.from, period.to), spendingByDay(userId, period.previousFrom, period.previousTo)])
   return cumulative({ now, before, period })
@@ -33,7 +43,7 @@ export async function monthlyTotals(userId, lastMonth, count) {
   const monthKey = { $substrBytes: ['$localDate', 0, 7] }
   const liquid = await Account.find({ userId, type: { $in: ['cash', 'savings'] } }).distinct('_id')
   const [types, cash] = await Promise.all([
-    Transaction.aggregate([{ $match: range }, { $group: { _id: { month: monthKey, type: '$type' }, total: { $sum: '$amountPaise' } } }]),
+    Transaction.aggregate([{ $match: range }, { $group: { _id: { month: monthKey, type: '$type' }, total: { $sum: OWN } } }]),
     Transaction.aggregate([{ $match: range }, { $unwind: '$effects' }, { $match: { 'effects.accountId': { $in: liquid } } },
       { $group: { _id: monthKey, total: { $sum: '$effects.deltaPaise' } } }])
   ])

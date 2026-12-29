@@ -1,0 +1,118 @@
+import LocalAuthentication
+import SwiftUI
+import UIKit
+
+/// Covers the whole app until the person passes Face ID, Touch ID or the iPhone passcode.
+/// It lives in its own window above everything, so sheets, the keyboard and the app switcher picture are covered too.
+final class AppLock: NSObject {
+    static let shared = AppLock()
+    private static let key = "appLock"
+
+    private var window: UIWindow?
+    private var locked = false
+    private var asking = false
+    private var shouldAsk = false
+
+    var isOn: Bool { UserDefaults.standard.bool(forKey: Self.key) }
+
+    func start() {
+        locked = isOn
+        shouldAsk = isOn
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(sceneWillCover(_:)), name: UIScene.willConnectNotification, object: nil)
+        center.addObserver(self, selector: #selector(sceneWillCover(_:)), name: UIScene.willDeactivateNotification, object: nil)
+        center.addObserver(self, selector: #selector(sceneDidLeave), name: UIScene.didEnterBackgroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(sceneDidActivate(_:)), name: UIScene.didActivateNotification, object: nil)
+        center.addObserver(self, selector: #selector(sceneDidDisconnect), name: UIScene.didDisconnectNotification, object: nil)
+    }
+
+    func set(_ on: Bool) {
+        UserDefaults.standard.set(on, forKey: Self.key)
+        if !on { locked = false; uncover() }
+    }
+
+    /// "Face ID", "Touch ID" or "passcode". Nil when the iPhone has no passcode, because then nothing can be locked.
+    static func method() -> String? {
+        let context = LAContext()
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: nil) else { return nil }
+        guard context.canEvaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, error: nil) else { return "passcode" }
+        switch context.biometryType {
+        case .faceID: return "Face ID"
+        case .touchID: return "Touch ID"
+        default: return "passcode"
+        }
+    }
+
+    static func confirm(reason: String, done: @escaping (Bool) -> Void) {
+        let context = LAContext()
+        var problem: NSError?
+        guard context.canEvaluatePolicy(.deviceOwnerAuthentication, error: &problem) else {
+            // Without a passcode the iPhone cannot check anyone. Staying locked would lose the data for good.
+            done(problem?.code == LAError.Code.passcodeNotSet.rawValue)
+            return
+        }
+        context.evaluatePolicy(.deviceOwnerAuthentication, localizedReason: reason) { passed, _ in
+            DispatchQueue.main.async { done(passed) }
+        }
+    }
+
+    func ask() {
+        guard locked, !asking else { return }
+        asking = true
+        shouldAsk = false
+        Self.confirm(reason: "Unlock Ledgerly to see your money.") { passed in
+            self.asking = false
+            guard passed else { return }
+            self.locked = false
+            self.uncover()
+        }
+    }
+
+    @objc private func sceneWillCover(_ note: Notification) {
+        guard isOn, window == nil, let scene = note.object as? UIWindowScene else { return }
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+        let cover = UIWindow(windowScene: scene)
+        cover.windowLevel = .alert + 1
+        cover.rootViewController = UIHostingController(rootView: LockView { AppLock.shared.ask() })
+        cover.isHidden = false
+        window = cover
+    }
+
+    @objc private func sceneDidLeave() {
+        guard isOn else { return }
+        locked = true
+        shouldAsk = true
+    }
+
+    @objc private func sceneDidActivate(_ note: Notification) {
+        if !locked { uncover() } else if shouldAsk { ask() }
+    }
+
+    @objc private func sceneDidDisconnect() { window = nil }
+
+    private func uncover() {
+        window?.isHidden = true
+        window = nil
+    }
+}
+
+private struct LockView: View {
+    let unlock: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color(red: 16 / 255, green: 72 / 255, blue: 61 / 255).ignoresSafeArea()
+            VStack(spacing: 20) {
+                Image(systemName: "lock.fill").font(.system(size: 40)).accessibilityHidden(true)
+                Text("Ledgerly is locked").font(.title2.bold())
+                Button(action: unlock) {
+                    Text("Unlock").font(.headline).padding(.horizontal, 32).padding(.vertical, 14)
+                        .background(Color(red: 197 / 255, green: 244 / 255, blue: 216 / 255), in: RoundedRectangle(cornerRadius: 14))
+                        .foregroundColor(Color(red: 13 / 255, green: 42 / 255, blue: 36 / 255))
+                }
+            }
+            .foregroundColor(.white)
+        }
+        .accessibilityAddTraits(.isModal)
+    }
+}

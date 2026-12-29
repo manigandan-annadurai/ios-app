@@ -42,7 +42,7 @@ Open the address Vite prints. The API health check is at `http://127.0.0.1:5000/
 **Install on your iPhone for free, without a Mac**
 
 1. Put this project in a GitHub repository. On the Actions tab, choose "Build iPhone app", then "Run workflow".
-2. When it finishes, open the run, download `Ledgerly-iPhone` and unzip it to get `Ledgerly.ipa`.
+2. When it finishes, open the run, download `Ledgerly-iPhone` and unzip it. `Ledgerly.ipa` is the full app. `Ledgerly-no-widget.ipa` is the same app without the Home Screen widget, in case the first one does not install.
 3. On Windows, install [Sideloadly](https://sideloadly.io/). It also needs iTunes and iCloud from Apple's website, not from the Microsoft Store.
 4. Connect the iPhone by cable and tap Trust. In Sideloadly, choose the `.ipa` file, enter your Apple ID and press Start.
 5. On the iPhone, turn on Settings > Privacy & Security > Developer Mode, and trust your Apple ID under Settings > General > VPN & Device Management.
@@ -63,7 +63,7 @@ In Xcode, choose the App target, set your team under Signing & Capabilities, cho
 
 `ios:sync` stops with a symlink error on Windows unless Developer Mode is on. Running it on the Mac is what matters, because it writes the paths Xcode uses.
 
-**Before publishing:** change `com.example.ledgerly` to your own identifier in `mobile/capacitor.config.json` and in Xcode. App Store privacy details and listing are not prepared.
+**Before publishing:** change `com.example.ledgerly` to your own identifier in `mobile/capacitor.config.json`, in Xcode, and in `mobile/ios/App/Shared` (the shared folder name used by the widget). App Store privacy details and listing are not prepared.
 
 **Add an expense after paying with Google Pay**
 
@@ -73,6 +73,12 @@ The link `ledgerly://add` opens the Add screen with UPI selected. `amount`, `not
 2. Add the action "Open URLs" with `ledgerly://add`.
 
 In a browser preview, open `/?link=ledgerly://add`.
+
+**Lock, reminders and widget**
+
+- Settings > App lock asks for Face ID, Touch ID or the iPhone passcode each time you open or return to the app. It covers the screen. It does not encrypt the data.
+- Settings > Reminders sends notifications at 9 am before a bill or card payment is due and again on the day, and a weekly one on Mondays. They are planned on the phone each time the app is open, up to about two months ahead.
+- The widget shows what is available until payday. It gets the figure through an App Group, or a shared keychain entry if the group is missing. Tools that install with a free Apple ID may allow neither. The widget then says that it cannot share data, and the rest of the app is unaffected.
 
 **About the data**
 
@@ -93,7 +99,7 @@ npm run test:e2e:ios
 
 - `npm test` runs the server tests, which need MongoDB and use throwaway databases, and the iOS ledger tests. One finance suite runs against both MongoDB and SQLite.
 - `npm run test:e2e` drives the web app in the installed Chrome using the `ledgerly_e2e` database. Set `E2E_PROD=1` after `npm run build` to test the production build.
-- `npm run test:e2e:ios` drives the built iOS app at phone and tablet sizes in Chrome. It does not test the native SQLite plugin or Safari's engine.
+- `npm run test:e2e:ios` drives the built iOS app at phone and tablet sizes in Chrome. It does not test the native SQLite plugin, Face ID, notifications, the widget or Safari's engine. The GitHub build checks some of these on a simulated iPhone.
 - Set `PW_CHANNEL=msedge` to use Edge.
 
 ## Renaming

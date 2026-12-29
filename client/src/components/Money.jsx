@@ -5,7 +5,7 @@ export function Money({ paise, plus, className = '' }) {
   if (hidden) return <span className={className} aria-label="Amount hidden">₹••••</span>
   return <span className={`whitespace-nowrap ${className}`}>{plus && paise > 0 ? '+' : ''}{money(paise)}</span>
 }
-const SIGN = { expense: -1, income: 1, refund: 1 }
+const SIGN = { expense: -1, income: 1, refund: 1, payback: 1 }
 // Signs and words carry the direction, colour only supports it.
 export function SignedMoney({ transaction: t, className = '' }) {
   const sign = SIGN[t.type]

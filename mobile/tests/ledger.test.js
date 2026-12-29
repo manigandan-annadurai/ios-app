@@ -5,11 +5,11 @@ import { test } from 'node:test'
 const { financeSuite, R, TODAY, userHelpers } = await import('../../server/tests/finance-suite.js')
 const { openDatabase } = await import('../src/local/database.js')
 const { clock } = await import('../src/local/ledger.js')
+const { MIGRATIONS } = await import('../src/local/schema.js')
 const { request } = await import('../src/local/router.js')
 
 clock.now = () => new Date(`${TODAY}T06:30:00Z`)
-function memoryDriver() {
-  let db = new DatabaseSync(':memory:')
+function memoryDriver(db = new DatabaseSync(':memory:')) {
   const script = async sql => { db.exec(sql) }
   return {
     all: async (sql, values) => db.prepare(sql).all(...values).map(r => ({ ...r })), run: async (sql, values) => { db.prepare(sql).run(...values) }, script,
@@ -67,4 +67,23 @@ test('onboarding, settings, records in use and erase', async () => {
   await u.database.erase()
   assert.equal((await u.ok('GET', '/auth/session')).user.onboarded, false)
   assert.deepEqual(await u.accounts(), {})
+})
+test('data saved by version 1.1 opens unchanged after the update', async () => {
+  const db = new DatabaseSync(':memory:')
+  for (const statement of MIGRATIONS[0].split(';\n').filter(x => x.trim())) db.exec(statement)
+  const [account, category, expense, refund] = ['a', 'b', 'c', 'd'].map(x => x.repeat(24))
+  db.exec(`PRAGMA user_version = 1;
+    INSERT INTO profile (id, name, timezone, currency, onboardedAt) VALUES (1, 'Me', 'Asia/Kolkata', 'INR', '2037-01-01');
+    INSERT INTO accounts (id, name, type, openingPaise, createdAt) VALUES ('${account}', 'Bank', 'savings', 500000, '2037-01-01');
+    INSERT INTO categories (id, kind, name, nameKey, icon) VALUES ('${category}', 'expense', 'Dining', 'dining', 'tag');
+    INSERT INTO transactions (id, type, amountPaise, occurredAt, localDate, accountId, categoryId, merchant, method, createdAt, idempotencyKey) VALUES ('${expense}', 'expense', 12000, '2037-03-01T06:30:00.000Z', '2037-03-01', '${account}', '${category}', 'Lunch', 'upi', '2037-03-01', 'key-1');
+    INSERT INTO transactions (id, type, amountPaise, occurredAt, localDate, accountId, categoryId, method, refundOfId, createdAt) VALUES ('${refund}', 'refund', 2000, '2037-03-02T06:30:00.000Z', '2037-03-02', '${account}', '${category}', 'upi', '${expense}', '2037-03-02');`)
+  const ledger = await openDatabase(memoryDriver(db))
+  const get = path => request(ledger, 'GET', path)
+  assert.equal(db.prepare('PRAGMA user_version').get().user_version, MIGRATIONS.length)
+  assert.equal(db.prepare('PRAGMA foreign_keys').get().foreign_keys, 1)
+  const { items, count } = await get('/transactions')
+  assert.deepEqual([count, items[1].merchant, items[1].amountPaise, items[1].shares, items[0].refundOfId], [2, 'Lunch', 12000, [], expense])
+  assert.equal((await get('/accounts'))[0].balancePaise, 490000)
+  await assert.rejects(request(ledger, 'DELETE', `/accounts/${account}`), { status: 409 })
 })

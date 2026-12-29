@@ -3,8 +3,10 @@ import { TRANSACTION_HEADER, transactionRow } from '@domain/csv.js'
 import { addMonths, dateInMonth, localDate, monthOf, toInstant } from '@domain/dates.js'
 import { isLiquid } from '@domain/ledger.js'
 import { assertSafe, formatInr } from '@domain/money.js'
+import { describeOwed, paybackProblem, sharedTotal, sharesProblem } from '@domain/sharing.js'
 import { describeAccounts, describeDefaults, describeStatement } from '@domain/views.js'
 import { conflict, invalid, notFound } from '@server/http/errors.js'
+import { newId } from './database.js'
 import { ensureOccurrences } from './planning.js'
 
 export const clock = { now: () => new Date() }
@@ -115,6 +117,9 @@ export async function deleteStatement(db, accountId, id) {
 
 // Transactions
 const refunded = (db, id, except = '') => db.value('SELECT COALESCE(SUM(amountPaise), 0) FROM transactions WHERE refundOfId = ? AND id <> ?', id, except)
+// What was paid back, by share.
+const paidBack = async (db, clause = '1 = 1', ...values) => toMap(await db.all(`SELECT shareId, SUM(amountPaise) AS total FROM transactions WHERE type = 'payback' AND ${clause} GROUP BY shareId`, ...values), 'shareId')
+const stopOn = problem => { if (problem) throw invalid(problem.message, problem.field) }
 async function resolve(db, input, existing) {
   const { type } = input
   const find = (table, id) => id ? db.get(`SELECT * FROM ${table} WHERE id = ?`, id) : null
@@ -131,6 +136,7 @@ async function resolve(db, input, existing) {
   if (type === 'repayment' && !isLiquid(account)) throw invalid('Repay from cash or savings.', 'accountId')
   if (type === 'repayment' && toAccount.type !== 'credit') throw invalid('Choose a credit card to repay.', 'toAccountId')
   if (type === 'income' && !isLiquid(account)) throw invalid('Income goes to cash or savings. Record card credits as refunds.', 'accountId')
+  if (type === 'payback' && !isLiquid(account)) throw invalid('Choose the cash or savings account it came into.', 'accountId')
   if (category && category.kind !== (type === 'income' ? 'income' : 'expense')) throw invalid('This category does not fit the transaction type.', 'categoryId')
 
   const now = clock.now()
@@ -145,11 +151,20 @@ async function resolve(db, input, existing) {
     if (!original) throw invalid('Choose one of your expenses.', 'refundOfId')
     if (original.categoryId !== input.categoryId) throw invalid('A linked refund uses the category of the original expense.', 'categoryId')
     if (input.date < original.localDate) throw invalid('A refund cannot be earlier than the expense.', 'date')
-    const left = original.amountPaise - await refunded(db, original.id, existing?.id)
+    const left = original.amountPaise - original.sharedPaise - await refunded(db, original.id, existing?.id)
     if (input.amountPaise > left) throw invalid(`Only ${formatInr(left)} of this expense is left to refund.`, 'amountPaise')
   }
-  const { date: day, time, version, ...fields } = input
-  return { ...fields, occurredAt: occurredAt.toISOString(), localDate: day }
+  const { date: day, time, version, shares = [], ...fields } = input
+  if (type === 'payback') {
+    const expense = await db.get(`SELECT * FROM transactions WHERE id = ? AND type = 'expense'`, input.shareOfId)
+    const share = expense?.shares.find(s => s.id === input.shareId)
+    const paid = await paidBack(db, 'shareId = ? AND id <> ?', input.shareId, existing?.id ?? '')
+    stopOn(paybackProblem({ expense, share, amountPaise: input.amountPaise, date: day, paidPaise: paid.get(input.shareId) ?? 0 }))
+    fields.merchant = share.name
+  }
+  const previous = existing?.shares ?? []
+  if (shares.length || previous.length) stopOn(sharesProblem({ shares, previous, amountPaise: input.amountPaise, refundedPaise: existing?.refundedPaise, paidOf: previous.length ? await paidBack(db, 'shareOfId = ?', existing.id) : undefined }))
+  return { ...fields, occurredAt: occurredAt.toISOString(), localDate: day, sharedPaise: sharedTotal(shares), shares: shares.map(s => ({ ...s, id: s.id ?? newId() })) }
 }
 export const createTransaction = (db, input, key, extraInput = {}) => createOnce(db, 'transactions', key, { ...input, ...extraInput }, async extra =>
   db.insert('transactions', { ...await resolve(db, input), ...extraInput, ...extra, createdAt: clock.now().toISOString() }))
@@ -167,6 +182,7 @@ export async function updateTransaction(db, id, input) {
     if (input.categoryId !== existing.categoryId) throw invalid('This expense has linked refunds, so its category cannot change.', 'categoryId')
     if (await db.get('SELECT id FROM transactions WHERE refundOfId = ? AND localDate < ? LIMIT 1', id, input.date)) throw invalid('This expense cannot be later than its refund.', 'date')
   }
+  if (existing.sharedPaise > 0 && await db.get('SELECT id FROM transactions WHERE shareOfId = ? AND localDate < ? LIMIT 1', id, input.date)) throw invalid('This expense cannot be later than the money paid back for it.', 'date')
   if (existing.occurrenceId) {
     if (input.type !== existing.type) throw invalid('This payment is linked to a bill, so its type cannot change. Unlink it first.', 'type')
     const due = await db.value('SELECT o.amountPaise - COALESCE((SELECT SUM(amountPaise) FROM transactions WHERE occurrenceId = o.id AND id <> ?), 0) FROM occurrences o WHERE o.id = ?', id, existing.occurrenceId)
@@ -176,6 +192,7 @@ export async function updateTransaction(db, id, input) {
 }
 export async function deleteTransaction(db, id) {
   if ((await getTransaction(db, id)).refundedPaise > 0) throw conflict('This expense has a linked refund. Delete the refund first.', 'has_refunds')
+  if (await db.get('SELECT id FROM transactions WHERE shareOfId = ? LIMIT 1', id)) throw conflict('Someone has paid you back for this expense. Delete that payment first.', 'has_paybacks')
   await db.run('DELETE FROM transactions WHERE id = ?', id)
 }
 
@@ -199,7 +216,7 @@ const ORDER = 'ORDER BY t.localDate DESC, t.occurredAt DESC, t.id DESC'
 export async function listTransactions(db, { page, limit, ...filters }) {
   const [clause, values] = where(filters)
   const items = (await db.all(`SELECT t.* FROM transactions t WHERE ${clause} ${ORDER} LIMIT ? OFFSET ?`, ...values, limit, (page - 1) * limit)).map(hide)
-  const groups = await db.all(`SELECT t.type AS type, COUNT(*) AS count, SUM(t.amountPaise) AS total FROM transactions t WHERE ${clause} GROUP BY t.type`, ...values)
+  const groups = await db.all(`SELECT t.type AS type, COUNT(*) AS count, SUM(t.amountPaise - t.sharedPaise) AS total FROM transactions t WHERE ${clause} GROUP BY t.type`, ...values)
   const of = type => groups.find(g => g.type === type)?.total ?? 0
   const count = groups.reduce((n, g) => n + g.count, 0)
   return { items, page, limit, count, pages: Math.max(1, Math.ceil(count / limit)), netSpendingPaise: of('expense') - of('refund'), incomePaise: of('income') }
@@ -211,4 +228,8 @@ export async function exportTransactions(db, filters) {
   const rows = await db.all(`SELECT t.* FROM transactions t WHERE ${clause} ${ORDER}`, ...values)
   return { name: `transactions-${await today(db)}.csv`, text: '\uFEFF' + TRANSACTION_HEADER + rows.map(t => transactionRow(t, id => names.get(id) ?? '', timezone)).join('') }
 }
-export const entryDefaults = async db => describeDefaults(await db.all(`SELECT accountId, categoryId, method, merchant FROM transactions WHERE type = 'expense' ORDER BY createdAt DESC, id DESC LIMIT 60`))
+export const entryDefaults = async db => describeDefaults(await db.all(`SELECT accountId, categoryId, method, merchant FROM transactions WHERE type = 'expense' ORDER BY createdAt DESC, id DESC LIMIT 500`))
+export async function loadOwed(db) {
+  const expenses = await db.all('SELECT id, shares, merchant, categoryId, localDate FROM transactions WHERE sharedPaise > 0 ORDER BY localDate, id')
+  return describeOwed({ expenses, paidOf: await paidBack(db) })
+}
