@@ -1,0 +1,107 @@
+import { keepPreviousData } from '@tanstack/react-query'
+import { ArrowDown, ArrowRight, ArrowUp, CircleAlert, CircleCheck, Minus, ReceiptText, TriangleAlert } from 'lucide-react'
+import { Link } from 'react-router'
+import { Button } from '../../components/Button.jsx'
+import { CategoryIcon } from '../../components/CategoryIcon.jsx'
+import { Money } from '../../components/Money.jsx'
+import { Page, Section, useMonth } from '../../components/Page.jsx'
+import { Badge, Empty, Loaded, Skeleton } from '../../components/Status.jsx'
+import { toQuery } from '../../lib/api.js'
+import { dueText, formatDate, formatMonth, monthRange } from '../../lib/dates.js'
+import { useApi, useNames } from '../../lib/queries.js'
+import { useMoney } from '../../lib/session.jsx'
+import { useEntry } from '../transactions/EntryProvider.jsx'
+import { TransactionList } from '../transactions/TransactionList.jsx'
+import { PaydayPanel } from './PaydayPanel.jsx'
+import { SpendingChart } from './SpendingChart.jsx'
+
+const more = (to, label) => <Link to={to} className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-brand hover:underline">{label}<ArrowRight className="size-4" aria-hidden="true" /></Link>
+
+function Upcoming({ position }) {
+  const items = position.obligations.slice(0, 4)
+  return (
+    <Section title="What needs paying next" aside={more('/bills', 'All bills')}>
+      {items.length === 0 ? <Empty icon={CircleCheck} title="Nothing is due" action={more('/bills', 'Add a commitment')}>Add rent, subscriptions or an EMI to have them set aside before payday.</Empty> : (
+        <ul className="divide-y">{items.map(o => (
+          <li key={o.id} className="flex items-center gap-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">{o.name}{o.kind === 'statement' && <span className="font-normal text-muted"> statement</span>}</p>
+              <p className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted">{formatDate(o.dueDate)}{o.overdue ? <Badge tone="bad" icon={CircleAlert}>{dueText(o.dueDate, position.today)}</Badge> : <span>{dueText(o.dueDate, position.today)}</span>}{o.viaCard && <span>Charged to card</span>}</p>
+            </div>
+            <div className="text-right"><Money paise={o.remainingPaise} className="font-semibold" />{o.paidPaise > 0 && <p className="text-sm text-muted">left of <Money paise={o.amountPaise} /></p>}</div>
+          </li>
+        ))}</ul>
+      )}
+    </Section>
+  )
+}
+export function Change({ now, before, className = '' }) {
+  const { money } = useMoney()
+  const diff = now - before
+  const Icon = diff > 0 ? ArrowUp : diff < 0 ? ArrowDown : Minus
+  return <span className={`inline-flex items-center gap-1 text-sm whitespace-nowrap text-muted ${className}`}><Icon className="size-3.5" aria-hidden="true" /><span className="sr-only">{diff > 0 ? 'Up' : diff < 0 ? 'Down' : ''}</span>{diff === 0 ? 'Same' : before <= 0 ? 'New' : money(Math.abs(diff))}</span>
+}
+function Categories({ data }) {
+  const rows = data.categories.filter(c => c.currentPaise > 0).slice(0, 7)
+  const top = rows[0]?.currentPaise ?? 1
+  const { from, to } = monthRange(data.month)
+  return (
+    <Section title="Where it went" aside={more(`/reports${data.period.live ? '' : `?month=${data.month}`}`, 'Compare')}>
+      {rows.length === 0 ? <p className="py-6 text-muted">No spending in {formatMonth(data.month)}.</p> : (
+        <ol className="py-1.5">{rows.map(c => (
+          <li key={c.categoryId}>
+            <Link to={`/transactions?types=expense,refund&categoryId=${c.categoryId}&from=${from}&to=${to}`} className="row-hover -mx-2 block rounded-card px-2 py-2">
+              <span className="flex items-center gap-2.5"><CategoryIcon name={c.icon} className="size-[18px] text-brand" /><span className="min-w-0 flex-1 truncate font-semibold">{c.name}</span><Change now={c.currentPaise} before={c.previousPaise} /><Money paise={c.currentPaise} className="min-w-[72px] text-right font-semibold" /></span>
+              <span className="mt-1.5 block h-1 rounded-full bg-sunken" aria-hidden="true"><span className="block h-full rounded-full bg-brand" style={{ width: `${c.currentPaise / top * 100}%` }} /></span>
+            </Link>
+          </li>
+        ))}</ol>
+      )}
+    </Section>
+  )
+}
+export function Insights({ items }) {
+  const { sentence } = useMoney()
+  if (!items.length) return null
+  return <ul className="space-y-2">{items.map(i => { const Icon = i.tone === 'up' ? ArrowUp : i.tone === 'down' ? ArrowDown : Minus; return <li key={i.text} className="flex gap-2.5"><Icon className="mt-1 size-4 shrink-0 text-brand" aria-hidden="true" />{sentence(i.text)}</li> })}</ul>
+}
+function BudgetAlerts({ data }) {
+  const names = useNames()
+  if (!data.budgetAlerts.length) return null
+  return (
+    <ul aria-label="Budget alerts" className="mt-8 divide-y border-y">{data.budgetAlerts.map(b => (
+      <li key={b.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+        <Badge tone={b.status === 'near' ? 'warn' : 'bad'} icon={TriangleAlert}>{b.status === 'near' ? 'Near limit' : b.status === 'reached' ? 'Limit reached' : 'Over budget'}</Badge>
+        <span className="order-last w-full sm:order-none sm:w-auto"><strong>{names.category(b.categoryId)?.name}</strong>: <Money paise={b.spentPaise} /> of <Money paise={b.limitPaise} /></span>
+        <span className="ml-auto">{more(`/budgets?month=${data.month}`, 'Review')}</span>
+      </li>
+    ))}</ul>
+  )
+}
+export function OverviewPage() {
+  const month = useMonth()
+  const openEntry = useEntry()
+  const query = useApi(`/overview${toQuery({ month: month.live ? '' : month.month })}`, { placeholderData: keepPreviousData })
+  const skeleton = <div role="status" aria-label="Loading" className="grid gap-8 lg:grid-cols-2"><Skeleton className="h-72" /><Skeleton className="h-72" /><Skeleton className="h-80 lg:col-span-2" /></div>
+  return (
+    <Page title="Overview" month={month}>
+      <Loaded query={query} skeleton={skeleton}>{data => (
+        <div className={query.isPlaceholderData ? 'opacity-60' : ''}>
+          <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"><PaydayPanel position={data.position} live={data.period.live} /><Upcoming position={data.position} /></div>
+          <BudgetAlerts data={data} />
+          {!data.hasTransactions ? (
+            <div className="mt-8 border-t"><Empty icon={ReceiptText} title="Log your first transaction" action={<Button onClick={() => openEntry()}>Add transaction</Button>}>Your spending line, categories and recent activity build up from here.</Empty></div>
+          ) : <>
+            <div className="mt-10 grid gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+              <Section title="Net spending so far" className="min-w-0"><SpendingChart data={data} /><div className="mt-5"><Insights items={data.insights} /></div></Section>
+              <Categories data={data} />
+            </div>
+            <Section className="mt-10" title={data.period.live ? 'Recent activity' : `Activity in ${formatMonth(data.month)}`} aside={more(`/transactions${toQuery(monthRange(data.month))}`, 'All transactions')}>
+              {data.recent.length ? <TransactionList items={data.recent} /> : <p className="py-6 text-muted">Nothing was logged in {formatMonth(data.month)}.</p>}
+            </Section>
+          </>}
+        </div>
+      )}</Loaded>
+    </Page>
+  )
+}

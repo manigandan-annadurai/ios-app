@@ -1,0 +1,94 @@
+# Ledgerly
+
+A personal money tracker that answers one question first: what is free to spend until payday. It comes in two forms that share the same screens and the same money rules.
+
+| | Web app | iOS app |
+| --- | --- | --- |
+| Folders | `client`, `server` | `mobile` |
+| Built with | React, Express, Mongoose | Ionic React, Capacitor |
+| Data | MongoDB, one account per person | SQLite file on the phone, no sign-in or server |
+
+The two do not sync. Use fictional data while developing.
+
+## Web app
+
+Needs Node 22.12 or newer and MongoDB on `127.0.0.1:27017`. A standalone server is enough.
+
+```
+npm install
+npm run dev
+```
+
+Open the address Vite prints. The API health check is at `http://127.0.0.1:5000/api/health`.
+
+**Demo data (optional):** `npm run seed:demo` adds a fictional person, and `npm run seed:demo -- --reset` rebuilds them. The sign-in is at the top of `server/scripts/seed-demo.js`. The seed refuses to run in production.
+
+**Production:** run `npm run build`, then `npm start` with `NODE_ENV=production`. The API serves the built client. Put HTTPS in front of it, because production cookies are `Secure`.
+
+**Settings:** copy `server/.env.example` to `server/.env`. Nothing is required for local development.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `MONGODB_URI` | `mongodb://127.0.0.1:27017/ledgerly` | Database |
+| `PORT`, `HOST` | `5000`, `127.0.0.1` | API address |
+| `CLIENT_ORIGIN` | none | Set when the browser uses a different origin from the API |
+| `TRUST_PROXY` | none | Number of reverse proxies in front of the API |
+| `DEMO_EMAIL`, `DEMO_PASSWORD` | see seed script | Demo sign-in |
+
+## iOS app
+
+**Preview on any computer:** `npm run dev:ios`, then open the address and use the browser's phone view. The preview keeps its data in that browser.
+
+**Install on your iPhone for free, without a Mac**
+
+1. Put this project in a GitHub repository. On the Actions tab, choose "Build iPhone app", then "Run workflow".
+2. When it finishes, open the run, download `Ledgerly-iPhone` and unzip it to get `Ledgerly.ipa`.
+3. On Windows, install [Sideloadly](https://sideloadly.io/). It also needs iTunes and iCloud from Apple's website, not from the Microsoft Store.
+4. Connect the iPhone by cable and tap Trust. In Sideloadly, choose the `.ipa` file, enter your Apple ID and press Start.
+5. On the iPhone, turn on Settings > Privacy & Security > Developer Mode, and trust your Apple ID under Settings > General > VPN & Device Management.
+
+With a free Apple ID, the app stops opening after 7 days. Install it again over the old copy with the same Apple ID to continue. Do not delete the app first, because that deletes its data.
+
+Public repositories build for free. Private ones on GitHub Free have a monthly allowance, and Mac time uses it about ten times faster than Linux.
+
+**Or use a Mac with Xcode 27 and Node 24.** Copy the project without `node_modules`, then:
+
+```
+npm install
+npm run ios:sync
+npm run ios:open
+```
+
+In Xcode, choose the App target, set your team under Signing & Capabilities, choose a device and press Run. After changing any code, run `npm run ios:sync` again.
+
+`ios:sync` stops with a symlink error on Windows unless Developer Mode is on. Running it on the Mac is what matters, because it writes the paths Xcode uses.
+
+**Before publishing:** change `com.example.ledgerly` to your own identifier in `mobile/capacitor.config.json` and in Xcode. App Store privacy details and listing are not prepared.
+
+**About the data**
+
+- The file is not encrypted by the app. It relies on the phone's own lock and storage protection.
+- iPhone backups include it. Set `iosExcludeFromBackup` under `CapacitorSQLite` in `mobile/capacitor.config.json` to leave it out.
+- Deleting the app deletes the data. CSV export covers transactions only, and there is no import.
+- Settings has "Erase all data".
+
+**How it fits together:** `mobile/src/local` answers the same requests as the web API, using SQLite. A file in `mobile/src/overrides` replaces the web file at the same path, such as the page frame and sheets. Everything else comes from `client/src` and `server/src/domain`. To change the database, add an entry to `mobile/src/local/schema.js` and never edit a released one.
+
+## Tests
+
+```
+npm test
+npm run test:e2e
+npm run test:e2e:ios
+```
+
+- `npm test` runs the server tests, which need MongoDB and use throwaway databases, and the iOS ledger tests. One finance suite runs against both MongoDB and SQLite.
+- `npm run test:e2e` drives the web app in the installed Chrome using the `ledgerly_e2e` database. Set `E2E_PROD=1` after `npm run build` to test the production build.
+- `npm run test:e2e:ios` drives the built iOS app at phone and tablet sizes in Chrome. It does not test the native SQLite plugin or Safari's engine.
+- Set `PW_CHANNEL=msedge` to use Edge.
+
+## Renaming
+
+Change `client/src/config/brand.js`, the titles in `client/index.html` and `mobile/index.html`, and `appName` in `mobile/capacitor.config.json`. In Xcode, change the display name.
+
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the money rules and security design.

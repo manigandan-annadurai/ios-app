@@ -1,0 +1,10 @@
+{
+  "appId": "com.example.ledgerly",
+  "appName": "Ledgerly",
+  "webDir": "dist",
+  "ios": { "contentInset": "never", "backgroundColor": "#f6f7f3" },
+  "plugins": {
+    "CapacitorSQLite": { "iosDatabaseLocation": "Library/CapacitorDatabase", "iosIsEncryption": false },
+    "Keyboard": { "resize": "native" }
+  }
+}

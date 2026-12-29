@@ -1,0 +1,65 @@
+import { ChevronDown } from 'lucide-react'
+import { useId, useState } from 'react'
+import { Link } from 'react-router'
+import { Money } from '../../components/Money.jsx'
+import { daysBetween, formatDay } from '../../lib/dates.js'
+import { useMoney } from '../../lib/session.jsx'
+
+function Line({ label, paise, sign, strong, note }) {
+  return (
+    <div className={`grid grid-cols-[1fr_auto] gap-x-4 border-t border-white/15 py-2.5 ${strong ? 'font-bold text-mint' : ''}`}>
+      <dt>{label}{note && <span className="block text-sm font-normal text-[#bcd3c8]">{note}</span>}</dt>
+      <dd>{sign && <span aria-label="minus">− </span>}<Money paise={paise} /></dd>
+    </div>
+  )
+}
+// Where the cash held today is already spoken for.
+function Allocation({ p }) {
+  const { money } = useMoney()
+  const bills = p.commitmentsPaise + p.statementsPaise
+  if (p.availablePaise < 0 || p.liquidPaise <= 0) return null
+  const parts = [['Free', p.availablePaise, 'bg-mint'], ['Bills', bills, 'bg-[#6fae90]'], ['Goals', p.reservedPaise, 'bg-[#3b7563]']].filter(([, v]) => v > 0)
+  return (
+    <div className="mt-7">
+      <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">{parts.map(([label, v, tone]) => <span key={label} className={`min-w-1.5 ${tone}`} style={{ flexGrow: v / p.liquidPaise, flexBasis: 0 }} />)}</div>
+      <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">{parts.map(([label, v, tone]) => <li key={label} className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${tone}`} aria-hidden="true" /><span className="text-[#d5e4dc]">{label}</span> <span className="font-semibold">{money(v)}</span></li>)}</ul>
+    </div>
+  )
+}
+export function PaydayPanel({ position: p, live }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  const ready = p.status === 'ready'
+  const short = ready && p.availablePaise < 0
+  const days = ready ? daysBetween(p.today, p.payday) : 0
+  return (
+    <section aria-labelledby={`${id}-title`} className="on-panel self-start rounded-card bg-panel p-5 text-[#F6F7F3] md:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 id={`${id}-title`} className="font-semibold">{!ready ? 'Cash balance' : short ? 'Short before payday' : 'Available until payday'}</h2>
+        {!live && <span className="rounded-full border border-mint/50 px-2.5 py-0.5 text-[13px] font-semibold text-mint">Live, as of today</span>}
+      </div>
+      <p className="mt-3 text-[36px] leading-none font-bold tracking-tight text-mint md:text-[40px]" data-testid="available"><Money paise={ready ? p.availablePaise : p.liquidPaise} /></p>
+      <p className="mt-3 text-[#d5e4dc]">{ready ? `Next payday is ${formatDay(p.payday)}, ${days === 1 ? 'tomorrow' : `in ${days} days`}.` : <>Set your payday to see what is free after bills. <Link to="/settings" className="font-semibold text-mint underline underline-offset-4">Set payday</Link></>}</p>
+      {ready && <>
+        <Allocation p={p} />
+        <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="mt-5 -ml-2 flex min-h-11 items-center gap-2 rounded-card px-2 font-semibold text-mint">
+          How this is worked out<ChevronDown className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+        </button>
+        <div id={id} hidden={!open} className="pt-2">
+          <dl>
+            <Line label="Cash and savings" paise={p.liquidPaise} />
+            <Line label="Reserved for goals" paise={p.reservedPaise} sign />
+            <Line label="Unpaid commitments" paise={p.commitmentsPaise} sign note="Due before payday, and anything overdue" />
+            <Line label="Card statements" paise={p.statementsPaise} sign note="Full remaining due, not just the minimum" />
+            <Line label={short ? 'Shortfall' : 'Available until payday'} paise={p.availablePaise} strong />
+          </dl>
+          <p className="mt-3 max-w-[60ch] text-sm text-[#bcd3c8]">
+            Future salary and unused credit are never counted.
+            {p.unbilledPaise > 0 && <> Card spending of <Money paise={p.unbilledPaise} /> is not on a statement yet, so it is left out.</>}
+            {p.viaCardPaise > 0 && <> Bills of <Money paise={p.viaCardPaise} /> charged to a card are counted through its statement.</>}
+          </p>
+        </div>
+      </>}
+    </section>
+  )
+}

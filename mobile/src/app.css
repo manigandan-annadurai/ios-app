@@ -1,0 +1,28 @@
+@layer theme, base, ionic, components, utilities;
+@import '@ionic/react/css/core.css' layer(ionic);
+@import '@ionic/react/css/structure.css' layer(ionic);
+@import '../../client/src/styles/index.css';
+@source '../../client/src';
+
+/* Ionic components take the shared design tokens, so light and dark follow the same switch. */
+:root {
+  --ion-font-family: 'Manrope Variable', -apple-system, sans-serif;
+  --ion-background-color: var(--canvas); --ion-text-color: var(--ink);
+  --ion-toolbar-background: var(--canvas); --ion-toolbar-color: var(--ink); --ion-toolbar-border-color: var(--line);
+  --ion-tab-bar-background: var(--surface); --ion-tab-bar-border-color: var(--line); --ion-tab-bar-color: var(--muted); --ion-tab-bar-color-selected: var(--brand);
+  --ion-color-primary: var(--brand); --ion-color-primary-contrast: var(--on-brand);
+}
+ion-title.title-large { font-weight: 750; letter-spacing: -0.03em; }
+ion-tab-button { font-weight: 600; --padding-top: 4px; }
+ion-modal { --background: var(--surface); --border-radius: 14px; }
+ion-modal ion-toolbar { --background: var(--surface); }
+ion-modal ion-content { --background: var(--surface); }
+ion-modal .sheet-form { display: flex; height: 100%; flex-direction: column; }
+ion-modal .sheet-form ion-content { flex: 1; }
+/* Text can be selected inside fields only, as in other iOS apps. */
+body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+/* Below 16px iOS zooms the page when a field gets focus. */
+.control { font-size: 16px; }
+/* Inner pages have the native back button and swipe instead. */
+[data-web-back] { display: none; }

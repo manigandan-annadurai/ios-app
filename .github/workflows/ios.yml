@@ -1,0 +1,71 @@
+# Builds the iPhone app on a GitHub Mac. Started by hand, so it only uses minutes when you ask.
+# The .ipa is unsigned. Sideloadly signs it with your own Apple ID when it installs it.
+name: Build iPhone app
+on:
+  workflow_dispatch:
+    inputs:
+      simulator:
+        description: Also start the app on a simulated iPhone and take a screenshot
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test -w mobile
+      - run: npm run ios:sync
+      - name: Build for iPhone
+        working-directory: mobile/ios/App
+        run: |
+          xcodebuild -version
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/device" CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Package
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/device/Build/Products/Release-iphoneos/App.app" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa" && zip -qry Ledgerly.ipa Payload && ls -lh Ledgerly.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Ledgerly-iPhone
+          path: ${{ runner.temp }}/ipa/Ledgerly.ipa
+          if-no-files-found: error
+          retention-days: 14
+      - name: Start on a simulated iPhone
+        if: inputs.simulator
+        working-directory: mobile/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" CODE_SIGNING_ALLOWED=NO -quiet build
+          phone=$(xcrun simctl list devices available -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=Object.entries(JSON.parse(s).devices).filter(([k])=>k.includes("iOS")).flatMap(([,v])=>v).filter(x=>x.name.startsWith("iPhone"));if(!d.length)throw Error("No iPhone simulator");console.log(d.at(-1).udid)})')
+          app=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app/Info.plist")
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" "$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app"
+          xcrun simctl launch "$phone" "$app"
+          sleep 25
+          xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/simulator.png"
+          # The first start creates the database with the default categories.
+          data=$(xcrun simctl get_app_container "$phone" "$app" data)
+          db=$(find "$data/Library" -name '*SQLite.db' | head -1)
+          test -n "$db" || { echo 'No database was created'; exit 1; }
+          count=$(sqlite3 "$db" 'SELECT COUNT(*) FROM categories')
+          echo "Default categories saved: $count"
+          test "$count" -gt 0
+          xcrun simctl spawn "$phone" launchctl list | grep -q "$app" || { echo 'The app stopped running'; exit 1; }
+      - uses: actions/upload-artifact@v7
+        if: always() && inputs.simulator
+        with:
+          name: Simulator-screenshot
+          path: ${{ runner.temp }}/simulator.png
+          if-no-files-found: ignore
+          retention-days: 14

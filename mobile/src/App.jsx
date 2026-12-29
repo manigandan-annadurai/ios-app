@@ -1,0 +1,87 @@
+import { Capacitor } from '@capacitor/core'
+import { StatusBar, Style } from '@capacitor/status-bar'
+import { IonApp, IonContent, IonLabel, IonPage, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react'
+import { IonReactRouter } from '@ionic/react-router'
+import { ArrowLeftRight, CalendarClock, ChartNoAxesColumn, ChevronRight, Ellipsis, LayoutDashboard, PieChart, Plus, Settings, Target, Wallet } from 'lucide-react'
+import { useEffect } from 'react'
+import { Link, Navigate, Route } from 'react-router'
+import { BrandMark } from '@app/components/BrandMark.jsx'
+import { Page } from '@app/components/Page.jsx'
+import { LoadError, LoadingRows } from '@app/components/Status.jsx'
+import { ToastProvider } from '@app/components/Toast.jsx'
+import { AccountPage } from '@app/features/accounts/AccountPage.jsx'
+import { AccountsPage } from '@app/features/accounts/AccountsPage.jsx'
+import { BillsPage } from '@app/features/bills/BillsPage.jsx'
+import { BudgetsPage } from '@app/features/budgets/BudgetsPage.jsx'
+import { GoalsPage } from '@app/features/goals/GoalsPage.jsx'
+import { OnboardingPage } from '@app/features/onboarding/OnboardingPage.jsx'
+import { OverviewPage } from '@app/features/overview/OverviewPage.jsx'
+import { ReportsPage } from '@app/features/reports/ReportsPage.jsx'
+import { SettingsPage } from '@app/features/settings/SettingsPage.jsx'
+import { EntryProvider, useEntry } from '@app/features/transactions/EntryProvider.jsx'
+import { TransactionsPage } from '@app/features/transactions/TransactionsPage.jsx'
+import { useSession } from '@app/lib/session.jsx'
+
+const MORE = [['/accounts', 'Accounts', Wallet], ['/budgets', 'Budgets', PieChart], ['/goals', 'Goals', Target], ['/reports', 'Reports', ChartNoAxesColumn], ['/settings', 'Settings', Settings]]
+const MorePage = () => (
+  <Page title="More">
+    <ul className="divide-y border-y">{MORE.map(([to, text, Icon]) => (
+      <li key={to}><Link to={to} className="flex h-14 items-center gap-4 font-semibold"><Icon className="size-5 text-brand" strokeWidth={1.8} aria-hidden="true" /><span className="flex-1">{text}</span><ChevronRight className="size-4 text-muted" aria-hidden="true" /></Link></li>
+    ))}</ul>
+  </Page>
+)
+const tab = (name, href, label, Icon) => <IonTabButton tab={name} href={href}><Icon className="size-[22px]" strokeWidth={1.8} aria-hidden="true" /><IonLabel>{label}</IonLabel></IonTabButton>
+// Ionic only renders tab buttons in the bar. This one opens the entry sheet, so it never navigates to its href.
+function AddButton() {
+  const openEntry = useEntry()
+  return <button type="button" aria-label="Add transaction" onClick={() => openEntry()} className="mx-2 grid size-11 shrink-0 place-items-center self-center rounded-card bg-brand text-on-brand active:translate-y-px"><Plus className="size-6" aria-hidden="true" /></button>
+}
+AddButton.isTabButton = true
+function Tabs() {
+  return (
+    <IonTabs>
+      <IonRouterOutlet>
+        <Route path="/overview" element={<OverviewPage />} />
+        <Route path="/transactions" element={<TransactionsPage />} />
+        <Route path="/bills" element={<BillsPage />} />
+        <Route path="/more" element={<MorePage />} />
+        <Route path="/accounts" element={<AccountsPage />} />
+        <Route path="/accounts/:id" element={<AccountPage />} />
+        <Route path="/budgets" element={<BudgetsPage />} />
+        <Route path="/goals" element={<GoalsPage />} />
+        <Route path="/reports" element={<ReportsPage />} />
+        <Route path="/settings" element={<SettingsPage />} />
+        <Route path="*" element={<Navigate to="/overview" replace />} />
+      </IonRouterOutlet>
+      <IonTabBar slot="bottom">
+        {tab('overview', '/overview', 'Overview', LayoutDashboard)}
+        {tab('transactions', '/transactions', 'Transactions', ArrowLeftRight)}
+        <AddButton tab="add" href="/add" />
+        {tab('bills', '/bills', 'Bills', CalendarClock)}
+        {tab('more', '/more', 'More', Ellipsis)}
+      </IonTabBar>
+    </IonTabs>
+  )
+}
+const Plain = ({ children }) => <IonPage><IonContent><div className="pt-(--ion-safe-area-top) pb-(--ion-safe-area-bottom)">{children}</div></IonContent></IonPage>
+export function App() {
+  const { user, status, error, retry } = useSession()
+  // Status bar text follows the app's theme, which can differ from the phone's.
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return
+    const update = () => StatusBar.setStyle({ style: document.documentElement.dataset.theme === 'dark' ? Style.Dark : Style.Light })
+    update()
+    const observer = new MutationObserver(update)
+    observer.observe(document.documentElement, { attributeFilter: ['data-theme'] })
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <IonApp>
+      <ToastProvider>
+        {!user ? <Plain><div className="px-6 py-12"><BrandMark /><div className="mt-8">{status === 'error' ? <LoadError error={error} retry={retry} /> : <LoadingRows rows={3} />}</div></div></Plain>
+          : !user.onboarded ? <Plain><OnboardingPage /></Plain>
+            : <IonReactRouter><EntryProvider><Tabs /></EntryProvider></IonReactRouter>}
+      </ToastProvider>
+    </IonApp>
+  )
+}
