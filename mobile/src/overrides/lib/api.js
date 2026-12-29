@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { ApiError } from '@app/lib/request.js'
+import { createBackup, readBackup, restoreBackup } from '../../local/backup.js'
 import { openDatabase } from '../../local/database.js'
 import { request } from '../../local/router.js'
 
@@ -10,27 +11,39 @@ let opening
 const database = () => opening ??= (Capacitor.isNativePlatform() ? import('../../local/driver-native.js') : import('../../local/driver-web.js'))
   .then(m => m.createDriver()).then(openDatabase).catch(err => { opening = undefined; throw err })
 
-async function call(method, path, options) {
-  try { return await request(await database(), method, path, options) } catch (err) {
+async function safely(work) {
+  try { return await work(await database()) } catch (err) {
     if (err.status) throw new ApiError(err.message, err)
     console.error('On-device data error', err?.message)
     throw new ApiError('Your data on this phone could not be read or saved. Try again.', { status: 500, code: 'device' })
   }
 }
+const call = (method, path, options) => safely(db => request(db, method, path, options))
+
+// Opens the share sheet, or downloads in the browser preview. False if the person closed it without saving.
+async function saveFile({ name, text }, type) {
+  if (!Capacitor.isNativePlatform()) {
+    const url = URL.createObjectURL(new Blob([text], { type }))
+    Object.assign(document.createElement('a'), { href: url, download: name }).click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    return true
+  }
+  const [{ Directory, Encoding, Filesystem }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')])
+  const { uri } = await Filesystem.writeFile({ path: name, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 })
+  try { await Share.share({ title: name, files: [uri] }); return true } catch (err) { if (!/cancel/i.test(err?.message)) throw err; return false } finally { await Filesystem.deleteFile({ path: name, directory: Directory.Cache }).catch(() => {}) }
+}
 export const api = {
   get: path => call('GET', path), post: (path, body, key) => call('POST', path, { body, key }), put: (path, body) => call('PUT', path, { body }),
   patch: (path, body) => call('PATCH', path, { body }), delete: path => call('DELETE', path),
-  async download(path) {
-    const { name, text } = await call('GET', path)
-    if (!Capacitor.isNativePlatform()) {
-      const url = URL.createObjectURL(new Blob([text], { type: 'text/csv' }))
-      Object.assign(document.createElement('a'), { href: url, download: name }).click()
-      setTimeout(() => URL.revokeObjectURL(url), 10_000)
-      return
-    }
-    const [{ Directory, Encoding, Filesystem }, { Share }] = await Promise.all([import('@capacitor/filesystem'), import('@capacitor/share')])
-    const { uri } = await Filesystem.writeFile({ path: name, data: text, directory: Directory.Cache, encoding: Encoding.UTF8 })
-    try { await Share.share({ title: name, files: [uri] }) } catch (err) { if (!/cancel/i.test(err?.message)) throw err } finally { await Filesystem.deleteFile({ path: name, directory: Directory.Cache }).catch(() => {}) }
-  }
+  download: async path => saveFile(await call('GET', path), 'text/csv')
 }
 export const eraseDevice = async () => (await database()).erase()
+
+export const makeBackup = () => safely(db => db.transaction(createBackup))
+export const saveBackup = async () => saveFile(await makeBackup(), 'application/json')
+export async function openBackup(file) {
+  if (file.size > 50_000_000) throw new ApiError('This file is too large to be an MG Wallet backup.', { status: 422, code: 'bad_backup' })
+  const text = await file.text().catch(() => { throw new ApiError('The file could not be opened. If it is in iCloud Drive, download it in the Files app first.', { status: 422, code: 'bad_backup' }) })
+  return safely(async () => readBackup(text))
+}
+export const restore = backup => safely(db => db.transaction(tx => restoreBackup(tx, backup)))

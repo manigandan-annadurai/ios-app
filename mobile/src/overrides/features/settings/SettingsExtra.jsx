@@ -7,6 +7,7 @@ import { Section } from '@app/components/Page.jsx'
 import { ConfirmDialog } from '@app/components/Sheet.jsx'
 import { api, eraseDevice } from '@app/lib/api.js'
 import { useSession } from '@app/lib/session.jsx'
+import { BackupSection } from '../../../device/Backup.jsx'
 import { resetDevice, useDevice, useSavedDevice, useSetLock, useSetPreferences } from '../../../device/useDevice.js'
 
 // Moves at once, then settles on what was really saved. read picks this switch's value out of the device settings.
@@ -53,11 +54,11 @@ export function SettingsExtra() {
   const erase = useMutation({ mutationFn: async () => { await eraseDevice(); await resetDevice(); return api.get('/auth/session') }, onSuccess: enter })
   return (
     <>
-      {device && <><Lock device={device} /><Reminders device={device} /></>}
+      {device && <><Lock device={device} /><Reminders device={device} /><BackupSection last={device.preferences.lastBackup} /></>}
       <Section title="Data on this phone">
-        <p className="max-w-[60ch] py-4 text-muted">Everything you enter is stored on this phone, and in your iPhone backups if you make them. The app never sends it to a server. Deleting the app deletes it too. Export your transactions from the Transactions page to keep a copy.</p>
+        <p className="max-w-[60ch] py-4 text-muted">Everything you enter is stored on this phone, and in your iPhone backups if you make them. The app never sends it to a server. Deleting the app deletes it too, so save a backup first.</p>
         <Button look="danger" icon={Trash2} onClick={() => setConfirming(true)}>Erase all data</Button>
-        {confirming && <ConfirmDialog title="Erase all data?" action="Erase" onClose={() => { setConfirming(false); erase.reset() }} onConfirm={() => erase.mutate()} pending={erase.isPending} error={erase.error}>Every account, transaction, bill and goal on this phone will be removed. This cannot be undone.</ConfirmDialog>}
+        {confirming && <ConfirmDialog title="Erase all data?" action="Erase" onClose={() => { setConfirming(false); erase.reset() }} onConfirm={() => erase.mutate()} pending={erase.isPending} error={erase.error}>Every account, transaction, bill and goal on this phone will be removed. This cannot be undone without a backup.</ConfirmDialog>}
       </Section>
     </>
   )

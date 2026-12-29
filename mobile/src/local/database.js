@@ -26,6 +26,8 @@ export async function openDatabase(driver) {
     all: async (sql, ...values) => (await driver.all(sql, bind(values))).map(clean),
     get: async (sql, ...values) => (await db.all(sql, ...values))[0] ?? null,
     value: async (sql, ...values) => Object.values((await driver.all(sql, bind(values)))[0] ?? { none: null })[0],
+    raw: sql => driver.all(sql, []), // as stored, for a backup
+    script: sql => driver.script(sql),
     run: (sql, ...values) => driver.run(sql, bind(values)),
     async insert(table, row) {
       const record = { id: newId(), ...row }

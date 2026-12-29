@@ -96,7 +96,7 @@ The app cannot confirm a payment, and Google Pay may refuse some codes opened th
 
 - The file is not encrypted by the app. It relies on the phone's own lock and storage protection.
 - iPhone backups include it. Set `iosExcludeFromBackup` under `CapacitorSQLite` in `mobile/capacitor.config.json` to leave it out.
-- Deleting the app deletes the data. CSV export covers transactions only, and there is no import.
+- Deleting the app deletes the data. Settings, Backup saves every record as one readable JSON file, and restores it there or on the first setup screen. A restore checks the file, then replaces everything or changes nothing. App lock and reminder settings are not in the file.
 - Settings has "Erase all data".
 
 **How it fits together:** `mobile/src/local` answers the same requests as the web API, using SQLite. A file in `mobile/src/overrides` replaces the web file at the same path, such as the page frame and sheets. Everything else comes from `client/src` and `server/src/domain`. To change the database, add an entry to `mobile/src/local/schema.js` and never edit a released one.

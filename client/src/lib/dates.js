@@ -3,7 +3,7 @@ const utc = date => new Date(`${date}T00:00:00Z`)
 const show = options => { const f = new Intl.DateTimeFormat('en-IN', { timeZone: 'UTC', ...options }); return date => f.format(utc(date)) }
 const DAY = 86_400_000
 
-export const todayIn = timeZone => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date())
+export const todayIn = (timeZone, now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
 export const monthOf = date => date.slice(0, 7)
 export const shiftMonth = (month, n) => { const [y, m] = month.split('-').map(Number); const i = y * 12 + m - 1 + n; return `${Math.floor(i / 12)}-${pad((i % 12) + 1)}` }
 export const lastDay = month => { const [y, m] = month.split('-').map(Number); return new Date(Date.UTC(y, m, 0)).getUTCDate() }

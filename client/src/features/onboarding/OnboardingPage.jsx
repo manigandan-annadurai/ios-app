@@ -14,6 +14,7 @@ import { ordinal } from '../../lib/dates.js'
 import { rupees } from '../../lib/money.js'
 import { hasName } from '../../lib/person.js'
 import { useSession } from '../../lib/session.jsx'
+import { OnboardingExtra } from './OnboardingExtra.jsx'
 
 export const DAYS = Array.from({ length: 31 }, (_, i) => ({ value: i + 1, label: i === 30 ? '31st or last day' : ordinal(i + 1) }))
 const TYPES = [{ value: 'savings', label: 'Savings account' }, { value: 'cash', label: 'Cash' }, { value: 'credit', label: 'Credit card' }]
@@ -125,6 +126,7 @@ export function OnboardingPage() {
           <Button type="submit" className="ml-auto min-w-32" pending={save.isPending || saveName.isPending}>{!last ? 'Continue' : commitments.fields.length ? 'Finish setup' : 'Finish without commitments'}</Button>
         </div>
       </form>
+      {key === 'person' && <OnboardingExtra />}
     </main>
   )
 }

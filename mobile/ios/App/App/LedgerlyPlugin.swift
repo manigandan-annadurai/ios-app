@@ -24,7 +24,12 @@ public class LedgerlyPlugin: CAPPlugin, CAPBridgedPlugin {
     private static let paymentKey = "payment"
 
     @objc func getState(_ call: CAPPluginCall) {
+        var checkBackup = false
+        #if DEBUG
+        checkBackup = UserDefaults.standard.bool(forKey: "checkBackup") // launch with -checkBackup YES
+        #endif
         call.resolve([
+            "checkBackup": checkBackup,
             "lockOn": AppLock.shared.isOn,
             "lockMethod": AppLock.method() ?? "",
             "preferences": UserDefaults.standard.string(forKey: Self.preferencesKey) ?? "{}",
