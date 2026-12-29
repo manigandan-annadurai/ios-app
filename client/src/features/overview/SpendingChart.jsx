@@ -22,7 +22,7 @@ export function SpendingChart({ data }) {
         <span className="flex items-center gap-2"><span className="h-0.5 w-5 bg-brand" aria-hidden="true" />{names.now} <strong>{money(totals.currentPaise)}</strong></span>
         <span className="flex items-center gap-2 text-muted"><span className="w-5 border-t-2 border-dashed border-line-strong" aria-hidden="true" />{names.before}, {period.live ? 'same days' : 'in full'} <strong>{money(totals.previousPaise)}</strong></span>
       </figcaption>
-      <div className="mt-4 h-64 cursor-pointer md:h-72" role="img" aria-label={summary}>
+      <div className="chart-line mt-4 h-64 cursor-pointer md:h-72" role="img" aria-label={summary}>
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={series} margin={{ top: 8, right: 8, bottom: 0, left: 0 }} accessibilityLayer={false} onClick={s => open(series[Number(s?.activeTooltipIndex ?? -1)])}>
             <CartesianGrid vertical={false} stroke="var(--line)" />

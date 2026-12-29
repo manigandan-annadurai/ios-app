@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { Money } from '../../components/Money.jsx'
 import { daysBetween, formatDay } from '../../lib/dates.js'
+import { useRolling } from '../../lib/motion.js'
 import { useMoney } from '../../lib/session.jsx'
 
 function Line({ label, paise, sign, strong, note }) {
@@ -21,7 +22,7 @@ function Allocation({ p }) {
   const parts = [['Free', p.availablePaise, 'bg-mint'], ['Bills', bills, 'bg-[#6fae90]'], ['Goals', p.reservedPaise, 'bg-[#3b7563]']].filter(([, v]) => v > 0)
   return (
     <div className="mt-7">
-      <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">{parts.map(([label, v, tone]) => <span key={label} className={`min-w-1.5 ${tone}`} style={{ flexGrow: v / p.liquidPaise, flexBasis: 0 }} />)}</div>
+      <div className="grow flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">{parts.map(([label, v, tone]) => <span key={label} className={`min-w-1.5 transition-[flex-grow] duration-500 ${tone}`} style={{ flexGrow: v / p.liquidPaise, flexBasis: 0 }} />)}</div>
       <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">{parts.map(([label, v, tone]) => <li key={label} className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${tone}`} aria-hidden="true" /><span className="text-[#d5e4dc]">{label}</span> <span className="font-semibold">{money(v)}</span></li>)}</ul>
     </div>
   )
@@ -30,6 +31,7 @@ export function PaydayPanel({ position: p, live }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const ready = p.status === 'ready'
+  const headline = useRolling(ready ? p.availablePaise : p.liquidPaise)
   const short = ready && p.availablePaise < 0
   const days = ready ? daysBetween(p.today, p.payday) : 0
   return (
@@ -38,14 +40,14 @@ export function PaydayPanel({ position: p, live }) {
         <h2 id={`${id}-title`} className="font-semibold">{!ready ? 'Cash balance' : short ? 'Short before payday' : 'Available until payday'}</h2>
         {!live && <span className="rounded-full border border-mint/50 px-2.5 py-0.5 text-[13px] font-semibold text-mint">Live, as of today</span>}
       </div>
-      <p className="mt-3 text-[36px] leading-none font-bold tracking-tight text-mint md:text-[40px]" data-testid="available"><Money paise={ready ? p.availablePaise : p.liquidPaise} /></p>
+      <p className="mt-3 text-[36px] leading-none font-bold tracking-tight text-mint md:text-[40px]" data-testid="available"><Money paise={headline} /></p>
       <p className="mt-3 text-[#d5e4dc]">{ready ? `Next payday is ${formatDay(p.payday)}, ${days === 1 ? 'tomorrow' : `in ${days} days`}.` : <>Set your payday to see what is free after bills. <Link to="/settings" className="font-semibold text-mint underline underline-offset-4">Set payday</Link></>}</p>
       {ready && <>
         <Allocation p={p} />
         <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="mt-5 -ml-2 flex min-h-11 items-center gap-2 rounded-card px-2 font-semibold text-mint">
           How this is worked out<ChevronDown className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
         </button>
-        <div id={id} hidden={!open} className="pt-2">
+        <div id={id} hidden={!open} className="reveal pt-2">
           <dl>
             <Line label="Cash and savings" paise={p.liquidPaise} />
             <Line label="Reserved for goals" paise={p.reservedPaise} sign />

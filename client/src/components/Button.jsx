@@ -9,7 +9,7 @@ const LOOK = {
 }
 export function buttonClass({ look = 'primary', size = 'md', className = '' } = {}) {
   const shape = size === 'icon' ? 'size-11 justify-center' : size === 'sm' ? 'h-9 px-3 text-sm' : 'h-11 px-4 text-[15px]'
-  return `inline-flex shrink-0 items-center justify-center gap-1.5 rounded-card font-semibold whitespace-nowrap transition active:translate-y-px disabled:opacity-60 ${shape} ${LOOK[look]} ${className}`
+  return `inline-flex shrink-0 items-center justify-center gap-1.5 rounded-card font-semibold whitespace-nowrap transition active:scale-[0.97] disabled:opacity-60 ${shape} ${LOOK[look]} ${className}`
 }
 export function Button({ look, size, className, pending, icon: Icon, children, disabled, type = 'button', ...rest }) {
   return (

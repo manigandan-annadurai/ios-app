@@ -52,7 +52,7 @@ function Categories({ data }) {
           <li key={c.categoryId}>
             <Link to={`/transactions?types=expense,refund&categoryId=${c.categoryId}&from=${from}&to=${to}`} className="row-hover -mx-2 block rounded-card px-2 py-2">
               <span className="flex items-center gap-2.5"><CategoryIcon name={c.icon} className="size-[18px] text-brand" /><span className="min-w-0 flex-1 truncate font-semibold">{c.name}</span><Change now={c.currentPaise} before={c.previousPaise} /><Money paise={c.currentPaise} className="min-w-[72px] text-right font-semibold" /></span>
-              <span className="mt-1.5 block h-1 rounded-full bg-sunken" aria-hidden="true"><span className="block h-full rounded-full bg-brand" style={{ width: `${c.currentPaise / top * 100}%` }} /></span>
+              <span className="mt-1.5 block h-1 rounded-full bg-sunken" aria-hidden="true"><span className="grow block h-full rounded-full bg-brand transition-[width] duration-500" style={{ width: `${c.currentPaise / top * 100}%` }} /></span>
             </Link>
           </li>
         ))}</ol>

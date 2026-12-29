@@ -91,8 +91,10 @@ final class AppLock: NSObject {
     @objc private func sceneDidDisconnect() { window = nil }
 
     private func uncover() {
-        window?.isHidden = true
+        guard let old = window else { return }
         window = nil
+        old.isUserInteractionEnabled = false
+        UIView.animate(withDuration: 0.25, animations: { old.alpha = 0 }, completion: { _ in old.isHidden = true })
     }
 }
 

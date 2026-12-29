@@ -42,7 +42,7 @@ const tab = (name, href, label, Icon) => <IonTabButton tab={name} href={href}><I
 // Ionic only renders tab buttons in the bar. This one opens the entry sheet, so it never navigates to its href.
 function AddButton() {
   const openEntry = useEntry()
-  return <button type="button" aria-label="Add transaction" onClick={() => openEntry()} className="mx-2 grid size-11 shrink-0 place-items-center self-center rounded-card bg-brand text-on-brand active:translate-y-px"><Plus className="size-6" aria-hidden="true" /></button>
+  return <button type="button" aria-label="Add transaction" onClick={() => openEntry()} className="mx-2 grid size-11 shrink-0 place-items-center self-center rounded-card bg-brand text-on-brand transition-transform active:scale-90"><Plus className="size-6" aria-hidden="true" /></button>
 }
 AddButton.isTabButton = true
 // iOS holds a link that starts the app until this listens, so it also works before the first screen is ready.

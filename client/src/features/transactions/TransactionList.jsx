@@ -1,6 +1,7 @@
 import { CategoryIcon } from '../../components/CategoryIcon.jsx'
 import { Money, SignedMoney } from '../../components/Money.jsx'
 import { formatDate, formatDay } from '../../lib/dates.js'
+import { isJustSaved } from '../../lib/motion.js'
 import { useNames } from '../../lib/queries.js'
 import { useEntry } from './EntryProvider.jsx'
 import { describe, METHODS, TYPES } from './labels.js'
@@ -27,7 +28,7 @@ export function TransactionList({ items, showYear }) {
             const { title, sub } = describe(t, names)
             const moves = t.type === 'transfer' || t.type === 'repayment'
             return (
-              <tr key={t.id} className="row-hover relative border-b [&>td]:truncate [&>td]:py-3 [&>td]:pr-4">
+              <tr key={t.id} className={`${isJustSaved(t.id) ? 'just-saved' : ''} row-hover relative border-b [&>td]:truncate [&>td]:py-3 [&>td]:pr-4`}>
                 <td className="text-muted">{formatDate(t.localDate)}{showYear && ` ’${t.localDate.slice(2, 4)}`}</td>
                 <td><button type="button" onClick={() => edit(t)} aria-label={`Edit ${title}, ${formatDate(t.localDate)}`} className="flex max-w-full items-center gap-3 text-left font-semibold after:absolute after:inset-0"><Glyph t={t} names={names} /><span className="truncate">{title}</span></button></td>
                 <td className="text-muted">{moves ? TYPES[t.type] : sub}</td>
@@ -48,7 +49,7 @@ export function TransactionList({ items, showYear }) {
                 const { title, sub } = describe(t, names)
                 const account = names.account(t.accountId)?.name
                 return (
-                  <li key={t.id}>
+                  <li key={t.id} className={isJustSaved(t.id) ? 'just-saved' : ''}>
                     <button type="button" onClick={() => edit(t)} className="flex w-full items-center gap-3 py-3 text-left">
                       <Glyph t={t} names={names} />
                       <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{title}</span><span className="block truncate text-sm text-muted">{['transfer', 'repayment'].includes(t.type) ? sub : [sub !== title && sub, account].filter(Boolean).join(', ')}</span></span>

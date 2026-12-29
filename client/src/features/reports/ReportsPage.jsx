@@ -22,7 +22,7 @@ function Trend({ rows }) {
   return (
     <>
       <div className="flex gap-6 pt-4 text-sm"><span className="flex items-center gap-2"><span className="size-3 rounded-[4px] bg-brand" aria-hidden="true" />Income</span><span className="flex items-center gap-2"><span className="size-3 rounded-[4px] border-2 border-line-strong bg-sunken" aria-hidden="true" />Net spending</span></div>
-      <div className="mt-3 h-64" role="img" aria-label={`Income and net spending by month. ${rows.map(r => `${formatMonth(r.month)}: income ${money(r.incomePaise)}, spending ${money(r.netSpendingPaise)}`).join('. ')}`}>
+      <div className="chart-bars mt-3 h-64" role="img" aria-label={`Income and net spending by month. ${rows.map(r => `${formatMonth(r.month)}: income ${money(r.incomePaise)}, spending ${money(r.netSpendingPaise)}`).join('. ')}`}>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows} margin={{ top: 8, right: 0, bottom: 0, left: 0 }} barGap={3} accessibilityLayer={false}>
             <CartesianGrid vertical={false} stroke="var(--line)" />

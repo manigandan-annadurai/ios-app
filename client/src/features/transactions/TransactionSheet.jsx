@@ -10,6 +10,7 @@ import { Loaded } from '../../components/Status.jsx'
 import { api, toQuery } from '../../lib/api.js'
 import { formatDate, shiftMonth } from '../../lib/dates.js'
 import { useApiForm, useSave } from '../../lib/form.js'
+import { markSaved } from '../../lib/motion.js'
 import { formatMoney, parseRupees, rupees, toInput } from '../../lib/money.js'
 import { useAccounts, useApi, useCategories } from '../../lib/queries.js'
 import { shopKey } from '../../lib/shops.js'
@@ -67,7 +68,7 @@ function EntryForm({ transaction, preset = {}, open, onClose, onSaved, accounts,
   const form = useApiForm({
     schema, defaultValues: Object.fromEntries(fields.map(f => [f, initial[f] ?? ''])),
     save: (input, key) => transaction ? api.put(`/transactions/${transaction.id}`, { ...input, version: transaction.version }) : api.post('/transactions', input, key),
-    onDone: t => onSaved(transaction ? 'Transaction updated' : t.type === 'payback' ? `${money(t.amountPaise)} back from ${t.merchant} saved` : `${TYPES[t.type]} of ${money(t.amountPaise)} saved`)
+    onDone: t => { markSaved(t.id); onSaved(transaction ? 'Transaction updated' : t.type === 'payback' ? `${money(t.amountPaise)} back from ${t.merchant} saved` : `${TYPES[t.type]} of ${money(t.amountPaise)} saved`) }
   })
   const remove = useSave({ save: () => api.delete(`/transactions/${transaction.id}`), onDone: () => onSaved('Transaction deleted') })
   const [type, amount, categoryId, refundOfId, accountId, toAccountId] = useWatch({ control: form.control, name: ['type', 'amountPaise', 'categoryId', 'refundOfId', 'accountId', 'toAccountId'] })

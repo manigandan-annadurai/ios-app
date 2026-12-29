@@ -66,6 +66,20 @@ dialog::backdrop { background: rgb(9 24 21 / 0.48); }
   dialog.modal { inset: 0; margin: auto; width: 420px; height: fit-content; border-radius: 14px; }
   @starting-style { dialog.sheet[open] { transform: translateX(32px); } dialog.modal[open] { transform: translateY(12px); } }
 }
+/* Movement marks a change: something opened, was saved or grew. The rule below switches it all off for Reduce Motion. */
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes rise { from { transform: scaleY(0); } }
+@keyframes reveal { from { opacity: 0; transform: translateY(-6px); } }
+@keyframes draw { from { clip-path: inset(-10px 100% -10px -10px); } to { clip-path: inset(-10px); } }
+@keyframes just-saved { from { background-color: var(--brand-soft); } }
+@keyframes toast-in { from { opacity: 0; transform: translateY(16px) scale(0.97); } }
+@keyframes toast-out { to { opacity: 0; transform: translateY(8px); } }
+.grow { transform-origin: left; animation: grow 500ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
+.reveal { animation: reveal 200ms ease-out; }
+.just-saved { border-radius: 14px; animation: just-saved 1400ms ease-in 250ms backwards; }
+.toast { animation: toast-in 240ms cubic-bezier(0.2, 0.8, 0.2, 1), toast-out 200ms ease-in var(--stay) forwards; }
+.chart-line .recharts-line { animation: draw 700ms ease-out backwards; }
+.chart-bars .recharts-bar-rectangle path { transform-box: fill-box; transform-origin: bottom; animation: rise 450ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
 }

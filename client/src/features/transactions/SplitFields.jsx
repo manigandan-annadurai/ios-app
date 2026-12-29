@@ -23,7 +23,7 @@ export function SplitFields({ form, paise, onFocus }) {
         const message = errors?.[i]?.name?.message ?? errors?.[i]?.amountPaise?.message
         const about = { 'aria-invalid': message ? true : undefined, 'aria-describedby': message ? `share-${i}-error` : undefined }
         return (
-          <li key={p.key}>
+          <li key={p.key} className="reveal">
             <div className="flex items-center gap-2">
               <input {...form.register(`shares.${i}.name`)} {...about} aria-label={`Person ${i + 1}`} placeholder="Name" list="split-people" maxLength={60} autoComplete="off" className="control flex-1" />
               <div className="relative w-28 shrink-0"><span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted" aria-hidden="true">₹</span><input {...form.register(`shares.${i}.amountPaise`)} {...about} aria-label={`Amount person ${i + 1} owes`} inputMode="decimal" autoComplete="off" placeholder="0" className="control pl-7" /></div>

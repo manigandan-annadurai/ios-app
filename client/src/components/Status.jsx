@@ -10,7 +10,7 @@ export function Progress({ value, max, label, tone = 'good', mark }) {
   const fill = { good: 'bg-brand', warn: 'bg-warn', bad: 'bg-danger' }[tone]
   return (
     <div role="progressbar" aria-label={label} aria-valuenow={Math.round(percent)} aria-valuemin={0} aria-valuemax={100} className="relative h-2 overflow-hidden rounded-full bg-sunken">
-      <div className={`h-full rounded-full ${fill}`} style={{ width: `${percent}%` }} />
+      <div className={`grow h-full rounded-full transition-[width] duration-500 ${fill}`} style={{ width: `${percent}%` }} />
       {mark && <span className="absolute inset-y-0 w-0.5 bg-surface" style={{ left: `${mark}%` }} />}
     </div>
   )
