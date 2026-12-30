@@ -138,7 +138,7 @@ await step('a backup is saved to a chosen place', async () => {
   await tap(/^save$/i)
   await wait(3000); picture('saved')
   console.log('After saving:', inFront(), '|', shell('ls -la /sdcard/Download /sdcard/Documents 2>&1; true').replaceAll('\n', ' / '), '|', await inPage(() => [...document.querySelectorAll('[role=alert], [role=status]')].map(e => e.textContent).join(' ')))
-  const file = await until('the file', () => shell('find /sdcard -name "*.json" -not -path "*/Android/*" 2>/dev/null; true').split('\n').find(f => f.endsWith('.json')), 20)
+  const file = await until('the file', () => shell('find /sdcard/ -name "*.json" -not -path "*/Android/*" 2>/dev/null; true').split('\n').find(f => f.endsWith('.json')), 20)
   await until('the date of the last backup', () => inPage(() => document.body.textContent.includes('Last backup:')), 15)
   const text = shell(`cat "${file}"`)
   if (!text.includes('Old lunch')) throw new Error('The saved file is not the backup')

@@ -163,10 +163,12 @@ export async function loadOverview(db, requested) {
   const { period } = comparison
   const [monthTotals] = await monthlyTotals(db, month, 1)
   const { obligations } = await loadBills(db)
+  const date = await today(db)
+  const spentToday = await db.all(`SELECT id, type, amountPaise, sharedPaise, accountId, refundOfId FROM transactions WHERE localDate = ? AND type IN ('expense', 'refund') AND occurrenceId IS NULL`, date)
   const recent = await db.all(`SELECT t.*, ${HAS_RECEIPT} FROM transactions t WHERE localDate BETWEEN ? AND ? ORDER BY localDate DESC, occurredAt DESC, id DESC LIMIT 8`, monthStart(month), monthEnd(month))
   return {
     month, ...comparison, monthTotals, recent: recent.map(({ requestHash, ...t }) => t),
-    position: describePosition({ today: await today(db), paydayDay: (await profile(db)).paydayDay, accounts: await listAccounts(db), obligations }),
+    position: describePosition({ today: date, paydayDay: (await profile(db)).paydayDay, accounts: await listAccounts(db), obligations, spentToday }),
     series: cumulative({ period, now: await byDay(db, period.from, period.to), before: await byDay(db, period.previousFrom, period.previousTo) }),
     budgetAlerts: (await listBudgets(db, month)).items.filter(b => b.status !== 'ok'), hasTransactions: Boolean(await db.get('SELECT id FROM transactions LIMIT 1')),
     week: await weeklySummary(db), owedPaise: (await loadOwed(db)).totalPaise

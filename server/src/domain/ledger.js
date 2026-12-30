@@ -46,5 +46,21 @@ export function availability({ liquidPaise, reservedPaise, obligations, payday }
   }
 }
 
+/**
+ * What was free this morning, shared over the days until payday with today included.
+ * transactions: today's, without payments of planned bills, which were set aside already. A refund counts when it takes back something bought today.
+ * Card purchases are spending on the day they are made, but they have not left the cash, so only the cash part is added back.
+ */
+export function dailyAllowance({ availablePaise, daysLeft, transactions, isCash }) {
+  const bought = new Set(transactions.filter(t => t.type === 'expense').map(t => String(t._id ?? t.id)))
+  const counted = transactions.filter(t => t.type === 'expense' || (t.type === 'refund' && bought.has(String(t.refundOfId))))
+  const spentPaise = Math.max(0, netSpending(counted))
+  const startPaise = assertSafe(availablePaise + Math.max(0, netSpending(counted.filter(t => isCash(String(t.accountId))))))
+  // Whole rupees, rounded down, so following it never runs short.
+  const share = (paise, days) => Math.floor(Math.max(0, paise) / days / 100) * 100
+  const dayPaise = share(startPaise, daysLeft)
+  return { daysLeft, startPaise, spentPaise, dayPaise, leftPaise: dayPaise - spentPaise, tomorrowPaise: daysLeft > 1 ? share(availablePaise, daysLeft - 1) : null }
+}
+
 // 0 - n rather than -n, which would turn an empty card into negative zero.
 export const outstandingOf = balancePaise => 0 - balancePaise

@@ -31,6 +31,23 @@ test('worked example: 30,000 available, unchanged by paying rent', async () => {
   assert.equal((await u.accounts()).Bank.balancePaise, R(38000))
 })
 
+test('paying a planned bill leaves the daily amount alone, buying something does not', async () => {
+  const { u, bank, card, occurrence } = await scenario()
+  const daily = async () => (await u.overview()).position.daily
+  const start = await daily()
+  assert.deepEqual([start.startPaise, start.spentPaise, start.dayPaise], [R(30000), 0, Math.floor(30000 / start.daysLeft) * 100])
+  await u.ok('POST', `/occurrences/${(await occurrence()).id}/payments`, { amountPaise: R(12000), accountId: bank.id, date: TODAY })
+  assert.deepEqual(await daily(), start)
+  const lunch = await u.post({ type: 'expense', amountPaise: R(120), accountId: bank.id, categoryId: u.cat('Dining') })
+  await u.post({ type: 'expense', amountPaise: R(80), accountId: card.id, categoryId: u.cat('Dining') })
+  await u.post({ type: 'expense', amountPaise: R(50), accountId: bank.id, categoryId: u.cat('Dining'), date: '2037-03-09' })
+  let d = await daily()
+  assert.deepEqual([d.startPaise, d.spentPaise, d.leftPaise], [R(29950), R(200), d.dayPaise - R(200)])
+  await u.post({ type: 'refund', amountPaise: R(20), accountId: bank.id, categoryId: u.cat('Dining'), refundOfId: lunch.id })
+  d = await daily()
+  assert.deepEqual([d.startPaise, d.spentPaise], [R(29950), R(180)])
+})
+
 test('paying the card statement in part keeps it unchanged and adds no spending', async () => {
   const { u, bank, card } = await scenario()
   await u.post({ type: 'repayment', amountPaise: R(1000), accountId: bank.id, toAccountId: card.id })
@@ -73,7 +90,7 @@ test('missing payday shows cash only', async () => {
   const u = await newUser({ payday: null })
   await u.account('Bank', 'savings', R(100))
   const { position } = await u.overview()
-  assert.deepEqual([position.status, position.availablePaise, position.liquidPaise], ['needs_payday', null, R(100)])
+  assert.deepEqual([position.status, position.availablePaise, position.liquidPaise, position.daily], ['needs_payday', null, R(100), null])
 })
 
 test('partial payments, arrears, adjusting, skipping and unlinking', async () => {

@@ -930,3 +930,41 @@ test('the welcome pictures move once, and are simply there with less motion', as
   for (const text of ['Bills', 'Goals', '₹32,500']) expect(await page.locator('[data-on=true] text', { hasText: text }).evaluate(t => { for (let e = t; e; e = e.parentElement) if (getComputedStyle(e).opacity === '0') return false; return true })).toBe(true)
   await page.screenshot({ path: '../test-results/shots-ios/welcome-still.png' })
 })
+for (const scheme of ['light', 'dark']) {
+  test(`the panel says what is safe to spend today, ${scheme}`, async ({ page }) => {
+    const problems = watch(page)
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.clock.install({ time: new Date('2026-12-21T05:00:00Z') }) // 11 days before payday. It runs on, because Ionic needs a moving clock.
+    const view = await setUp(page)
+    const today = view.getByTestId('today')
+    const spend = async rupees => {
+      await page.locator('ion-tab-bar').getByRole('button', { name: 'Add transaction' }).click()
+      const d = await dialog(page, 'Add transaction')
+      await d.locator('#entry-amount').fill(rupees)
+      await d.locator('label', { hasText: 'Dining' }).click()
+      await d.getByRole('button', { name: 'Save expense' }).click()
+      await closed(page)
+    }
+    const shot = async name => { await page.waitForTimeout(2600); await page.screenshot({ path: `../test-results/shots-ios/today-${scheme}-${name}.png` }) }
+    await expect(today).toHaveText('Safe to spend today₹4,545 a day₹4,545 leftNothing spent today yet.')
+    await spend('1200')
+    await expect(today).toHaveText('Safe to spend today₹4,545 a day₹3,345 leftYou have spent ₹1,200 today.')
+    await shot('1-normal')
+    await spend('4920')
+    await expect(today).toHaveText('Safe to spend today₹4,545 a day₹1,575 over todayFrom tomorrow it becomes ₹4,388 a day.')
+    await shot('2-over')
+    await view.getByRole('button', { name: 'How this is worked out' }).click()
+    await expect(view.getByText(/shares the ₹50,000 that was free this morning over 11 days/)).toBeVisible()
+    await shot('3-explained')
+    await view.getByRole('button', { name: 'How this is worked out' }).click()
+    await view.getByRole('button', { name: 'Hide amounts' }).click()
+    await expect(today).not.toContainText(/\d/)
+    await view.getByRole('button', { name: 'Show amounts' }).click()
+    await spend('60000')
+    await expect(today).toHaveText('Nothing is safe to spend yet₹16,120 more is needed for bills due before payday.')
+    await shot('4-short')
+    await page.setViewportSize({ width: 320, height: 640 })
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+    expect(problems).toEqual([])
+  })
+}

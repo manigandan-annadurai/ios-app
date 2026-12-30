@@ -4,7 +4,7 @@ import { csvCell } from '../../src/domain/csv.js'
 import { addMonths, dateInMonth, isDate, localDate, nextPayday, toInstant } from '../../src/domain/dates.js'
 import { goalPlan } from '../../src/domain/goals.js'
 import { buildInsights } from '../../src/domain/insights.js'
-import { availability, balanceOf, effectsFor, netSpending, outstandingOf, statementRemaining } from '../../src/domain/ledger.js'
+import { availability, balanceOf, dailyAllowance, effectsFor, netSpending, outstandingOf, statementRemaining } from '../../src/domain/ledger.js'
 import { formatInr, sum, toDecimal } from '../../src/domain/money.js'
 import { schedule } from '../../src/domain/recurrence.js'
 
@@ -41,6 +41,32 @@ describe('available until payday', () => {
   test('no payday gives cash only', () => {
     const r = availability({ ...base, payday: null })
     assert.deepEqual([r.status, r.availablePaise, r.liquidPaise], ['needs_payday', null, R(50000)])
+  })
+})
+
+describe('safe to spend today', () => {
+  const daily = (availablePaise, daysLeft, transactions = []) => dailyAllowance({ availablePaise, daysLeft, transactions, isCash: id => id === 'sav' })
+  const spent = (amount, more) => ({ id: 'a', type: 'expense', amountPaise: R(amount), accountId: 'sav', ...more })
+  test('16,430 over 11 days is 1,493, and spending today leaves the daily amount as it was', () => {
+    assert.deepEqual(daily(R(16430), 11), { daysLeft: 11, startPaise: R(16430), spentPaise: 0, dayPaise: R(1493), leftPaise: R(1493), tomorrowPaise: R(1643) })
+    const d = daily(R(16000), 11, [spent(430)])
+    assert.deepEqual([d.dayPaise, d.spentPaise, d.leftPaise], [R(1493), R(430), R(1063)])
+  })
+  test('going over lowers the days after it', () => {
+    const d = daily(R(14727), 11, [spent(1703)])
+    assert.deepEqual([d.leftPaise, d.tomorrowPaise], [-R(210), R(1472)])
+  })
+  test('a card purchase counts today but is not added back to the cash', () => {
+    const d = daily(R(11000), 11, [spent(400, { accountId: 'card' })])
+    assert.deepEqual([d.startPaise, d.dayPaise, d.leftPaise], [R(11000), R(1000), R(600)])
+  })
+  test('only your share counts, and only refunds of something bought today', () => {
+    const d = daily(R(9500), 10, [spent(600, { sharedPaise: R(200) }), { id: 'b', type: 'refund', amountPaise: R(100), accountId: 'sav', refundOfId: 'a' }, { id: 'c', type: 'refund', amountPaise: R(900), accountId: 'sav', refundOfId: 'old' }])
+    assert.deepEqual([d.spentPaise, d.startPaise], [R(300), R(9800)])
+  })
+  test('the last day has no tomorrow, and a shortfall allows nothing', () => {
+    assert.deepEqual([daily(R(500), 1).dayPaise, daily(R(500), 1).tomorrowPaise], [R(500), null])
+    assert.equal(daily(-R(2000), 5).dayPaise, 0)
   })
 })
 

@@ -1,7 +1,7 @@
 // Turns stored records into what the screens show. Shared by the MongoDB API and the on-device iOS ledger.
-import { nextPayday } from './dates.js'
+import { daysBetween, nextPayday } from './dates.js'
 import { goalPlan } from './goals.js'
-import { availability, isLiquid, openingBalance, outstandingOf, statementRemaining } from './ledger.js'
+import { availability, dailyAllowance, isLiquid, openingBalance, outstandingOf, statementRemaining } from './ledger.js'
 import { sum } from './money.js'
 
 const idOf = row => String(row._id ?? row.id)
@@ -76,11 +76,14 @@ export function describeObligations({ today, occurrences, statements, cards }) {
     }))
   ].sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name))
 }
-export function describePosition({ today, paydayDay, accounts, obligations }) {
+// spentToday holds today's expenses and refunds that do not pay a planned bill.
+export function describePosition({ today, paydayDay, accounts, obligations, spentToday }) {
   const payday = paydayDay ? nextPayday(today, paydayDay) : null
   const summary = availability({ ...liquidTotals(accounts), obligations, payday })
+  const cash = new Set(accounts.filter(isLiquid).map(idOf))
   return {
     today, ...summary, payday,
+    daily: payday ? dailyAllowance({ availablePaise: summary.availablePaise, daysLeft: daysBetween(today, payday), transactions: spentToday, isCash: id => cash.has(id) }) : null,
     // Shown beside the figure so nothing left out of it is hidden.
     unbilledPaise: sum(accounts.filter(a => a.type === 'credit').map(a => Math.max(0, a.outstandingPaise - (a.statement?.remainingPaise ?? 0)))),
     viaCardPaise: payday ? sum(obligations.filter(o => o.viaCard && o.dueDate < payday).map(o => o.remainingPaise)) : 0,

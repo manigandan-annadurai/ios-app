@@ -2,6 +2,8 @@
 
 A personal money tracker that answers one question first: what is free to spend until payday. It comes in two forms that share the same screens and the same money rules.
 
+"Safe to spend today" shares what was free this morning over the days until payday, today included, rounded down to whole rupees. Paying a planned bill does not use it up. A card purchase does, on the day it is made. The rule is `dailyAllowance` in `server/src/domain/ledger.js`, used by both forms.
+
 | | Web app | Phone app (iPhone and Android) |
 | --- | --- | --- |
 | Folders | `client`, `server` | `mobile` |

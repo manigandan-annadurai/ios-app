@@ -17,8 +17,11 @@ export function pastOrCurrentMonth(user, month) {
 
 export async function loadPosition(user) {
   const today = todayFor(user)
-  const [accounts, obligations] = await Promise.all([accountsWithBalances(user._id), loadObligations(user)])
-  return describePosition({ today, paydayDay: user.paydayDay, accounts, obligations })
+  const [accounts, obligations, spentToday] = await Promise.all([
+    accountsWithBalances(user._id), loadObligations(user),
+    Transaction.find({ userId: user._id, localDate: today, type: { $in: ['expense', 'refund'] }, occurrenceId: null }).select('type amountPaise sharedPaise accountId refundOfId').lean()
+  ])
+  return describePosition({ today, paydayDay: user.paydayDay, accounts, obligations, spentToday })
 }
 
 export async function loadOverview(user, requested) {

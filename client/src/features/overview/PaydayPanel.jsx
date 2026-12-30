@@ -27,6 +27,26 @@ function Allocation({ p }) {
     </div>
   )
 }
+// What today can take without touching bills, goals or the days after it.
+function Today({ p }) {
+  const { daily: d, availablePaise } = p
+  const over = d.leftPaise < 0
+  const box = 'mt-5 rounded-card border border-white/12 bg-[#0a2b25]/40 px-4 py-3.5'
+  if (availablePaise < 0 || (d.dayPaise === 0 && d.spentPaise === 0)) return (
+    <div className={box} data-testid="today">
+      <p className="font-semibold">Nothing is safe to spend yet</p>
+      <p className="mt-0.5 text-sm text-[#d5e4dc]">{availablePaise < 0 ? <><Money paise={-availablePaise} /> more is needed for {p.reservedPaise > 0 ? 'bills and goals' : 'bills due'} before payday.</> : 'What you have is set aside until payday.'}</p>
+    </div>
+  )
+  return (
+    <div className={box} data-testid="today">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3"><p className="font-semibold">Safe to spend today</p><p className="text-sm text-[#d5e4dc]"><Money paise={d.dayPaise} /> a day</p></div>
+      <p className={`mt-1 text-2xl leading-tight font-bold ${over ? 'text-[#ffb39f]' : 'text-mint'}`}><Money paise={Math.abs(d.leftPaise)} /> {over ? 'over today' : 'left'}</p>
+      <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15" aria-hidden="true"><div className={`grow h-full rounded-full transition-[width] duration-500 ${over ? 'bg-[#ffb39f]' : 'bg-mint'}`} style={{ width: `${over ? 100 : d.dayPaise ? d.spentPaise / d.dayPaise * 100 : 0}%` }} /></div>
+      <p className="mt-2 text-sm text-[#d5e4dc]">{!over ? d.spentPaise ? <>You have spent <Money paise={d.spentPaise} /> today.</> : 'Nothing spent today yet.' : d.tomorrowPaise === null ? 'Payday is tomorrow.' : <>From tomorrow it becomes <Money paise={d.tomorrowPaise} /> a day.</>}</p>
+    </div>
+  )
+}
 export function PaydayPanel({ position: p, live }) {
   const [open, setOpen] = useState(false)
   const id = useId()
@@ -43,6 +63,7 @@ export function PaydayPanel({ position: p, live }) {
       <p className="mt-3 text-[36px] leading-none font-bold tracking-tight text-mint md:text-[40px]" data-testid="available"><Money paise={headline} /></p>
       <p className="mt-3 text-[#d5e4dc]">{ready ? `Next payday is ${formatDay(p.payday)}, ${days === 1 ? 'tomorrow' : `in ${days} days`}.` : <>Set your payday to see what is free after bills. <Link to="/settings" className="font-semibold text-mint underline underline-offset-4">Set payday</Link></>}</p>
       {ready && <>
+        <Today p={p} />
         <Allocation p={p} />
         <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="mt-5 -ml-2 flex min-h-11 items-center gap-2 rounded-card px-2 font-semibold text-mint">
           How this is worked out<ChevronDown className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -57,6 +78,7 @@ export function PaydayPanel({ position: p, live }) {
           </dl>
           <p className="mt-3 max-w-[60ch] text-sm text-[#bcd3c8]">
             Future salary and unused credit are never counted.
+            {p.availablePaise >= 0 && <> The daily amount shares the <Money paise={p.daily.startPaise} /> that was free this morning over {p.daily.daysLeft === 1 ? 'the last day' : `${p.daily.daysLeft} days`} before payday, today included. Planned bills do not use it up. Card purchases do.</>}
             {p.unbilledPaise > 0 && <> Card spending of <Money paise={p.unbilledPaise} /> is not on a statement yet, so it is left out.</>}
             {p.viaCardPaise > 0 && <> Bills of <Money paise={p.viaCardPaise} /> charged to a card are counted through its statement.</>}
           </p>
