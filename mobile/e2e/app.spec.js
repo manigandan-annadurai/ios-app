@@ -934,7 +934,8 @@ for (const scheme of ['light', 'dark']) {
   test(`the panel says what is safe to spend today, ${scheme}`, async ({ page }) => {
     const problems = watch(page)
     await page.emulateMedia({ colorScheme: scheme })
-    await page.clock.install({ time: new Date('2026-12-21T05:00:00Z') }) // 11 days before payday. It runs on, because Ionic needs a moving clock.
+    // 11 days before payday. Only the date is moved: Playwright's own clock also replaces the timers, and then Ionic puts its first sheet up twice.
+    await page.addInitScript(start => { const Real = Date, shift = start - Real.now(); window.Date = class extends Real { constructor(...a) { a.length ? super(...a) : super(Real.now() + shift) } static now() { return Real.now() + shift } } }, Date.parse('2026-12-21T05:00:00Z'))
     const view = await setUp(page)
     const today = view.getByTestId('today')
     const spend = async rupees => {
