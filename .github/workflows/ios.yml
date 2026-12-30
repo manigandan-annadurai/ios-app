@@ -126,13 +126,20 @@ jobs:
           sleep 8
           xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/dates.png" || true
           datesok=0; wait $dates || datesok=1
+          # On a slow simulator the recorder can miss the request to stop and would then hold up everything after it.
+          stop_film() {
+            kill -INT $film || true
+            for _ in $(seq 30); do kill -0 $film 2>/dev/null || break; sleep 1; done
+            if kill -0 $film 2>/dev/null; then echo 'The recorder did not stop, so there may be no film'; kill -9 $film || true; fi
+            wait $film || true
+          }
           # Film a normal start, to see the splash screen and how it opens.
           xcrun simctl terminate "$phone" "$app" || true
           xcrun simctl io "$phone" recordVideo --codec h264 --force "$RUNNER_TEMP/start.mp4" & film=$!
           sleep 3
           xcrun simctl launch "$phone" "$app"
           sleep 8
-          kill -INT $film; wait $film || true
+          stop_film
           xcrun simctl terminate "$phone" "$app"
           # Give this throwaway simulator a face and let the app use it, because nobody is there to tap Allow.
           xcrun simctl spawn "$phone" notifyutil -s com.apple.BiometricKit.enrollmentChanged 1 -p com.apple.BiometricKit.enrollmentChanged
@@ -163,7 +170,7 @@ jobs:
             xcrun simctl launch "$phone" "$app" -appLock YES
             open_lock lock-start-again 1 && echo 'The lock opened at the second start' || { echo 'The lock did not open at the start'; result=1; }
           fi
-          sleep 2; kill -INT $film; wait $film || true
+          sleep 2; stop_film
           # Leave for another app and come back. It has to ask again.
           before=$(answers)
           xcrun simctl launch "$phone" com.apple.Preferences
