@@ -132,7 +132,12 @@ await step('a backup is saved to a chosen place', async () => {
   await press('a', 'Settings')
   await wait(1500); picture('settings')
   await press('button', 'Save a backup')
+  // The app has a Save button of its own, so the phone's screen for choosing a place has to be in front first.
+  await until('the screen for choosing a place', () => /documentsui/.test(inFront()), 30)
+  await wait(2500); picture('save-place')
   await tap(/^save$/i)
+  await wait(3000); picture('saved')
+  console.log('After saving:', inFront(), '|', shell('ls -la /sdcard/Download /sdcard/Documents 2>&1; true').replaceAll('\n', ' / '), '|', await inPage(() => [...document.querySelectorAll('[role=alert], [role=status]')].map(e => e.textContent).join(' ')))
   const file = await until('the file', () => shell('find /sdcard -name "*.json" -not -path "*/Android/*" 2>/dev/null; true').split('\n').find(f => f.endsWith('.json')), 20)
   await until('the date of the last backup', () => inPage(() => document.body.textContent.includes('Last backup:')), 15)
   const text = shell(`cat "${file}"`)
@@ -171,6 +176,7 @@ await step('the scanner opens', async () => {
 })
 await step('the lock asks at the start and on return, and the opening plays after it', async () => {
   stop(); shell('locksettings set-pin 1234')
+  writeFileSync(`${out}/log-start.txt`, log())
   adb(['logcat', '-c'])
   const said = text => log().split(text).length - 1
   const unlock = async (name, times) => {
@@ -192,8 +198,11 @@ await step('the lock asks at the start and on return, and the opening plays afte
   shell('locksettings clear --old 1234')
 })
 await step('the released app installs, starts and keeps running', async () => {
+  writeFileSync(`${out}/log-debug.txt`, log())
   adb(['uninstall', APP]); adb(['logcat', '-c']); adb(['install', releaseApk])
-  start('--ez showWidget true'); await wait(12_000); picture('release')
+  start('--ez showWidget true'); await wait(8000)
+  await tap(/^skip$/i); await wait(2500); picture('release')
+  await tap(/^continue$/i); await wait(1500); picture('release-answer') // it asks for the name, so the page works
   if (!shell(`pidof ${APP}`)) throw new Error('It stopped')
   if (log().includes('ledgerly:widget')) throw new Error('A released app must ignore the test switches')
   return shell(`dumpsys package ${APP} | grep -E "versionName|versionCode"`).replace(/\s+/g, ' ')

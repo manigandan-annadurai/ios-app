@@ -71,7 +71,7 @@ jobs:
           path: |
             ${{ runner.temp }}/shots/*.png
             ${{ runner.temp }}/shots/*.mp4
-            ${{ runner.temp }}/shots/log.txt
+            ${{ runner.temp }}/shots/log*.txt
             ${{ runner.temp }}/emulator.txt
           if-no-files-found: ignore
           retention-days: 14
