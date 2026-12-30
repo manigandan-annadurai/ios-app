@@ -19,6 +19,8 @@
     "build:ios": "npm run build -w mobile",
     "ios:sync": "npm run sync -w mobile",
     "ios:open": "npm run open -w mobile",
+    "android:sync": "npm run sync:android -w mobile",
+    "android:open": "npm run open:android -w mobile",
     "test:e2e:ios": "npm run build -w mobile && npm run test:e2e -w mobile"
   },
   "devDependencies": {

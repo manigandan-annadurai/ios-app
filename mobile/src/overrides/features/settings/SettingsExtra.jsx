@@ -8,6 +8,7 @@ import { ConfirmDialog } from '@app/components/Sheet.jsx'
 import { api, eraseDevice } from '@app/lib/api.js'
 import { useSession } from '@app/lib/session.jsx'
 import { BackupSection } from '../../../device/Backup.jsx'
+import { isAndroid, phone } from '../../../device/phone.js'
 import { resetDevice, useDevice, useSavedDevice, useSetLock, useSetPreferences } from '../../../device/useDevice.js'
 
 // Moves at once, then settles on what was really saved. read picks this switch's value out of the device settings.
@@ -27,8 +28,8 @@ function Lock({ device }) {
   const method = device.lockMethod
   return (
     <Section title="App lock">
-      <Switch label={method && method !== 'passcode' ? `Lock with ${method}` : 'Lock with your passcode'} read={d => d.lockOn} disabled={lock.isPending || (!method && !device.lockOn)} save={lock.mutate}
-        note={method ? `Asks each time you open or come back to the app.${method === 'passcode' ? '' : ' Your iPhone passcode works too.'}` : 'Set a passcode on this iPhone first.'} />
+      <Switch label={method && method !== 'passcode' ? `Lock with ${method}` : isAndroid ? 'Lock with your screen lock' : 'Lock with your passcode'} read={d => d.lockOn} disabled={lock.isPending || (!method && !device.lockOn)} save={lock.mutate}
+        note={method ? `Asks each time you open or come back to the app.${method === 'passcode' ? '' : isAndroid ? ' Your PIN, pattern or password works too.' : ' Your iPhone passcode works too.'}` : `Set a ${isAndroid ? 'screen lock' : 'passcode'} on this ${phone} first.`} />
       <ErrorText>{lock.error?.message}</ErrorText>
     </Section>
   )
@@ -58,7 +59,7 @@ export function SettingsExtra() {
     <>
       {device && <><Lock device={device} /><Reminders device={device} /><BackupSection last={device.preferences.lastBackup} /></>}
       <Section title="Data on this phone">
-        <p className="max-w-[60ch] py-4 text-muted">Everything you enter is stored on this phone, and in your iPhone backups if you make them. The app never sends it to a server. Deleting the app deletes it too, so save a backup first.</p>
+        <p className="max-w-[60ch] py-4 text-muted">Everything you enter is stored on this phone{isAndroid ? '. It is not in your Google backup' : ', and in your iPhone backups if you make them'}. The app never sends it to a server. Deleting the app deletes it too, so save a backup first.</p>
         <Button look="danger" icon={Trash2} onClick={() => setConfirming(true)}>Erase all data</Button>
         {confirming && <ConfirmDialog title="Erase all data?" action="Erase" onClose={() => { setConfirming(false); erase.reset() }} onConfirm={() => erase.mutate()} pending={erase.isPending} error={erase.error}>Every account, transaction, bill and goal on this phone will be removed. This cannot be undone without a backup.</ConfirmDialog>}
       </Section>

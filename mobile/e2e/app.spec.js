@@ -28,8 +28,8 @@ function watch(page) {
   page.on('request', r => { if (!/^(http:\/\/localhost:5190|data:|blob:)/.test(r.url())) problems.push(`outside request ${r.url()}`) })
   return problems
 }
-async function setUp(page) {
-  await page.goto('/')
+async function setUp(page, address = '/') {
+  await page.goto(address)
   await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible()
   await page.screenshot({ path: '../test-results/shots-ios/onboarding.png' })
   await page.getByLabel('Your name').fill('Priya')
@@ -847,5 +847,30 @@ test('a problem inside More details opens it, and the full category list works',
   await d.getByRole('button', { name: 'Save expense' }).click()
   await expect(d.getByLabel('Person 1', { exact: true })).toBeVisible()
   await expect(more).toHaveAttribute('aria-expanded', 'true')
+  expect(problems).toEqual([])
+})
+
+test('on Android the words, the photo buttons and the back button fit the phone', async ({ page }) => {
+  const problems = watch(page)
+  await setUp(page, '/?phone=android')
+  // Capacitor sends this event when Back is pressed on the phone.
+  const back = () => page.evaluate(() => document.dispatchEvent(new Event('backbutton')))
+  await page.getByRole('button', { name: 'Add transaction' }).last().click()
+  const sheet = await dialog(page, 'Add transaction')
+  await sheet.getByRole('button', { name: 'More details' }).click()
+  await expect(sheet.getByRole('button', { name: 'Take a photo' })).toBeVisible()
+  await expect(sheet.getByLabel('New receipt photo')).toHaveAttribute('capture', 'environment')
+  await expect(sheet.getByRole('button', { name: 'Choose one' })).toBeVisible()
+  await page.screenshot({ path: '../test-results/shots-ios/android-entry.png' })
+  await back()
+  await closed(page)
+  await tab(page, 'Bills', 'Bills & debt')
+  await back()
+  await arrived(page, 'Overview')
+  const settings = await more(page, 'Settings')
+  await expect(settings.getByLabel('Lock with fingerprint or face')).toBeVisible()
+  await expect(settings).not.toContainText(/iPhone|iCloud|Face ID/)
+  await back()
+  await arrived(page, 'More')
   expect(problems).toEqual([])
 })

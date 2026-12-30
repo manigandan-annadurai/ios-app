@@ -1,6 +1,6 @@
 import { LocalNotifications } from '@capacitor/local-notifications'
-// Run only by the GitHub build, on a simulated iPhone with made-up records: launch with -checkBackup YES.
-// Backs up and restores through the iPhone's own SQLite, then leaves the records as they were.
+// Run only by the GitHub build, on a simulated phone with made-up records: launch with -checkBackup YES, or --ez checkBackup true on Android.
+// Backs up and restores through the phone's own SQLite, then leaves the records as they were.
 import { Directory, Encoding, Filesystem } from '@capacitor/filesystem'
 import { api, makeBackup, openBackup, restore } from '@app/lib/api.js'
 

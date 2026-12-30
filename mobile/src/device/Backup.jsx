@@ -10,6 +10,7 @@ import { useToast } from '@app/components/Toast.jsx'
 import { openBackup, restore, saveBackup } from '@app/lib/api.js'
 import { formatDate, formatFullDate, todayIn } from '@app/lib/dates.js'
 import { useSession } from '@app/lib/session.jsx'
+import { isAndroid } from './phone.js'
 import { backupDue } from './plan.js'
 import { useDevice, useSetPreferences } from './useDevice.js'
 
@@ -26,7 +27,8 @@ export function RestoreButton({ look = 'secondary', replaces }) {
   const { accounts, transactions, commitments, goals } = backup?.counts ?? {}
   return (
     <>
-      <input ref={input} type="file" accept=".json,application/json" className="hidden" aria-label="Backup file" onChange={choose} />
+      {/* Android greys out a backup whose type Drive did not keep, so every file can be chosen there. The content is checked anyway. */}
+      <input ref={input} type="file" accept={isAndroid ? undefined : '.json,application/json'} className="hidden" aria-label="Backup file" onChange={choose} />
       <Button look={look} icon={Upload} pending={open.isPending} onClick={() => { open.reset(); input.current.click() }}>Restore from a backup</Button>
       <ErrorText>{open.error?.message}</ErrorText>
       {backup && <ConfirmDialog title="Restore this backup?" action="Restore" onClose={() => { setBackup(null); put.reset() }} onConfirm={() => put.mutate()} pending={put.isPending || put.isSuccess} error={put.error}>
@@ -68,7 +70,7 @@ export function BackupSection({ last }) {
   const save = useSaveBackup()
   return (
     <Section title="Backup">
-      <p className="max-w-[60ch] pt-4 text-muted">Saves everything in the app as one file. Keep it off this phone, for example in iCloud Drive or Google Drive. It is not locked, so anyone who opens it can read your records.</p>
+      <p className="max-w-[60ch] pt-4 text-muted">Saves everything in the app as one file. Keep it off this phone, for example in {isAndroid ? 'Google Drive or on a computer' : 'iCloud Drive or Google Drive'}. It is not locked, so anyone who opens it can read your records.</p>
       <p className="py-4 font-semibold">{last ? `Last backup: ${formatFullDate(last)}` : 'No backup saved yet'}</p>
       <div className="flex flex-wrap gap-3">
         <Button icon={Download} pending={save.isPending} onClick={() => save.mutate()}>Save a backup</Button>

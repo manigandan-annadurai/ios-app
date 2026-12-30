@@ -8,7 +8,7 @@ const OPEN = 560
 const INNER = 57 // inside of the ring, whose centre is 90 above the middle
 const wait = ms => new Promise(done => setTimeout(done, ms))
 
-// Called once there is something to show. The page's splash is drawn first, then the iPhone takes its own
+// Called once there is something to show. The page's splash is drawn first, then the phone takes its own
 // identical launch picture away, and then the splash opens. A slow step is not waited for, except the lock:
 // an animation behind it would never be seen. Resolves when the app shows.
 export async function hideSplash() {

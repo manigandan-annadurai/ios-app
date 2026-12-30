@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">MG Wallet</string>
+    <string name="title_activity_main">MG Wallet</string>
+    <string name="package_name">com.example.ledgerly</string>
+    <string name="custom_url_scheme">ledgerly</string>
+    <string name="unlock">Unlock</string>
+    <string name="locked">MG Wallet is locked</string>
+    <string name="scan_hint">Point the camera at a UPI QR code</string>
+    <string name="scan_failed">The camera could not start. Close this and try again.</string>
+    <string name="close">Close</string>
+    <string name="light_on">Turn on the light</string>
+    <string name="light_off">Turn off the light</string>
+    <string name="widget_description">What you can still spend after bills, goals and card payments.</string>
+    <string name="widget_empty">Open MG Wallet once to fill this in</string>
+    <string name="widget_old">Open MG Wallet to update this</string>
+    <string name="widget_add">Add transaction</string>
+    <string name="widget_add_short">+ Add</string>
+</resources>

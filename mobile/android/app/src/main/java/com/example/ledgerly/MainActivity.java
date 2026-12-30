@@ -1,0 +1,93 @@
+package com.example.ledgerly;
+
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.os.Bundle;
+import android.os.Environment;
+import android.util.Log;
+import android.view.Gravity;
+import android.widget.FrameLayout;
+import androidx.activity.EdgeToEdge;
+import androidx.core.splashscreen.SplashScreen;
+import androidx.core.view.WindowCompat;
+import com.getcapacitor.BridgeActivity;
+import java.io.File;
+
+public class MainActivity extends BridgeActivity {
+    private LaunchPicture picture;
+    private AppLock lock;
+
+    @Override
+    protected void onCreate(Bundle state) {
+        SplashScreen.installSplashScreen(this);
+        registerPlugin(LedgerlyPlugin.class);
+        super.onCreate(state);
+        EdgeToEdge.enable(this);
+        if (bridge == null) return; // no web view on this phone, Capacitor says so on screen
+        // The page is blank until it loads. This picture stays on top so nothing blinks.
+        picture = new LaunchPicture(this, false);
+        cover().addView(picture);
+        if (asked("appLock")) LedgerlyPlugin.store(this).edit().putBoolean(AppLock.KEY, true).commit();
+        lock = new AppLock(this);
+        lock.start();
+        // Capacitor picks the bar colours a moment after it starts. The green needs light ones.
+        getWindow().getDecorView().post(() -> lightBars(false));
+        if (asked("showScanner")) new ScannerView(this, text -> {}).open();
+        if (asked("showWidget")) showWidget();
+        emptyPhotos();
+    }
+
+    /** Draws the widget as the Home Screen would, which refuses anything it does not allow. */
+    private void showWidget() {
+        FrameLayout place = new FrameLayout(this);
+        place.setBackgroundColor(0xFF777777);
+        place.addView(FiguresWidget.draw(this).apply(getApplicationContext(), place), new FrameLayout.LayoutParams(picture.dp(320), picture.dp(130), Gravity.CENTER));
+        cover().addView(place);
+        Log.i("ledgerly:widget", "drawn");
+    }
+
+    AppLock lock() { return lock; }
+    FrameLayout cover() { return findViewById(android.R.id.content); }
+
+    /** Extras used only by the GitHub build, on a simulated phone. A released app ignores them. */
+    boolean asked(String extra) {
+        return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 && getIntent().getBooleanExtra(extra, false);
+    }
+
+    void lightBars(boolean lightPage) {
+        var bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        bars.setAppearanceLightStatusBars(lightPage);
+        bars.setAppearanceLightNavigationBars(lightPage);
+    }
+
+    void hidePicture() {
+        if (picture != null) cover().removeView(picture);
+        picture = null;
+    }
+
+    /** The camera leaves the full photo behind. The app keeps its own smaller copy, so this one goes. */
+    private void emptyPhotos() {
+        File folder = getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+        File[] files = folder == null ? null : folder.listFiles();
+        if (files != null) for (File file : files) file.delete();
+    }
+
+    /** The camera and the file picker are other apps, but choosing a photo is not leaving. */
+    @Override
+    public void startActivityForResult(Intent intent, int code, Bundle options) {
+        if (lock != null) lock.expectReturn();
+        super.startActivityForResult(intent, code, options);
+    }
+
+    @Override
+    protected void onPostResume() {
+        super.onPostResume();
+        if (lock != null) lock.cameBack();
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        if (lock != null) lock.left();
+    }
+}

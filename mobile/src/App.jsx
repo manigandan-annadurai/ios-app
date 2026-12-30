@@ -1,5 +1,5 @@
 import { App as Device } from '@capacitor/app'
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, SystemBars } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { IonApp, IonBadge, IonContent, IonLabel, IonPage, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react'
 import { IonReactRouter } from '@ionic/react-router'
@@ -25,7 +25,10 @@ import { EntryProvider, useEntry } from '@app/features/transactions/EntryProvide
 import { TransactionsPage } from '@app/features/transactions/TransactionsPage.jsx'
 import { useApi } from '@app/lib/queries.js'
 import { useSession } from '@app/lib/session.jsx'
+import { Ledgerly } from './device/bridge.js'
+import { isAndroid } from './device/phone.js'
 import { hideSplash } from './device/splash.js'
+import { LeaveOnBack, TabsBack } from './device/useBackButton.js'
 import { DeviceSync, isPaying } from './device/useDevice.js'
 import { readEntryLink } from './entryLink.js'
 import { PayProvider } from './pay/PayProvider.jsx'
@@ -99,7 +102,13 @@ export function App() {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     if (!opened) return // light text stays while the green splash is up
-    const update = () => StatusBar.setStyle({ style: document.documentElement.dataset.theme === 'dark' ? Style.Dark : Style.Light })
+    const update = async () => {
+      const dark = document.documentElement.dataset.theme === 'dark'
+      const style = dark ? Style.Dark : Style.Light
+      if (!isAndroid) return StatusBar.setStyle({ style })
+      await SystemBars.setStyle({ style }) // Capacitor remembers it, and sets the colour behind the bars back each time
+      await Ledgerly.setBars({ dark, color: getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() })
+    }
     update()
     const observer = new MutationObserver(update)
     observer.observe(document.documentElement, { attributeFilter: ['data-theme'] })
@@ -108,9 +117,10 @@ export function App() {
   return (
     <IonApp>
       <ToastProvider>
+        {!user?.onboarded && <LeaveOnBack />}
         {!user ? <Plain><div className="px-6 py-12"><BrandMark /><div className="mt-8">{status === 'error' ? <LoadError error={error} retry={retry} /> : <LoadingRows rows={3} />}</div></div></Plain>
           : !user.onboarded ? <Plain><OnboardingPage /></Plain>
-            : <IonReactRouter><EntryProvider><PayProvider><EntryLinks /><DeviceSync /><Tabs /></PayProvider></EntryProvider></IonReactRouter>}
+            : <IonReactRouter><EntryProvider><PayProvider><EntryLinks /><DeviceSync /><TabsBack /><Tabs /></PayProvider></EntryProvider></IonReactRouter>}
       </ToastProvider>
     </IonApp>
   )

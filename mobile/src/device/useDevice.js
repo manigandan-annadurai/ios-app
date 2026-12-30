@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router'
 import { useApi } from '@app/lib/queries.js'
 import { useSession } from '@app/lib/session.jsx'
 import { Ledgerly } from './bridge.js'
+import { isAndroid } from './phone.js'
 import { planReminders, readPreferences, widgetFigures } from './plan.js'
 
 const native = Capacitor.isNativePlatform()
@@ -33,7 +34,7 @@ export function useSetPreferences() {
       const preferences = { ...client.getQueryData(KEY).preferences, ...change }
       const allowed = !native || !['bills', 'weekly', 'monthly', 'backup'].some(k => change[k]) || (await LocalNotifications.requestPermissions()).display === 'granted'
       // The backup reminder also shows on Overview, so it works without notifications.
-      if (!allowed && !change.backup) throw new Error('Notifications are off for MG Wallet. Turn them on in the iPhone Settings app, under Notifications.')
+      if (!allowed && !change.backup) throw new Error(`Notifications are off for MG Wallet. Turn them on in ${isAndroid ? "your phone's Settings app, under Apps, MG Wallet" : 'the iPhone Settings app, under Notifications'}.`)
       await Ledgerly.setPreferences({ value: JSON.stringify(preferences) })
       return preferences
     },
@@ -48,11 +49,14 @@ export async function resetDevice() {
 // One at a time, so an older plan can never land after a newer one. The widget has its own line, so it never waits for iOS to answer about notifications.
 const line = () => { let working = Promise.resolve(); return work => { working = working.then(work).catch(err => console.error('Device update failed', err?.message)) } }
 const [planned, shownOnWidget] = [line(), line()]
+// Android would otherwise open its settings to ask for exact alarms. A few minutes either way is fine for a reminder.
+const ANDROID = { isExactNotification: false, channelId: 'reminders' }
 async function schedule(reminders) {
   if (!native) return
   await LocalNotifications.cancelAll()
   if (!reminders.length || (await LocalNotifications.checkPermissions()).display !== 'granted') return
-  await LocalNotifications.schedule({ notifications: reminders.map(({ id, title, body, at, path }) => ({ id, title, body, schedule: { at }, extra: { path } })) })
+  if (isAndroid) await LocalNotifications.createChannel({ id: 'reminders', name: 'Reminders', importance: 3 })
+  await LocalNotifications.schedule({ notifications: reminders.map(({ id, title, body, at, path }) => ({ id, title, body, schedule: { at, allowWhileIdle: true }, extra: { path }, ...(isAndroid && ANDROID) })) })
 }
 
 // Keeps reminders and the widget in step with the records. Every saved change reloads these queries.
