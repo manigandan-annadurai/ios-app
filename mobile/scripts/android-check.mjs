@@ -110,7 +110,7 @@ await step('a meal reminder can be skipped without opening the app, and added', 
   await inPage(() => window.Capacitor.Plugins.Ledgerly.setPreferences({ value: '{"meals":true}' }))
   stop(); start(); await wait(8000)
   await until('the planned meals', () => inPage(async () => (await window.Capacitor.Plugins.LocalNotifications.getPending()).notifications.filter(n => n.extra?.meal).length > 17))
-  const remind = () => inPage(() => window.Capacitor.Plugins.LocalNotifications.schedule({ notifications: [{ id: 7, title: 'Add your lunch payment?', body: 'Test', channelId: 'reminders', actionTypeId: 'meal', extra: { path: '/overview', meal: 'lunch', date: '2026-12-01' } }] }))
+  const remind = () => inPage(() => window.Capacitor.Plugins.LocalNotifications.schedule({ notifications: [{ id: 7, title: 'Add your lunch payment?', body: 'Test', channelId: 'reminders', isExactNotification: false, actionTypeId: 'meal', extra: { path: '/overview', meal: 'lunch', date: '2026-12-01' } }] }))
   const shown = () => shell('dumpsys notification --noredact').includes('Add your lunch payment?')
   const answer = async button => { shell('cmd statusbar expand-notifications'); await wait(2500); if (button.test('Skip')) picture('meal'); await tap(button); await wait(3500); shell('cmd statusbar collapse'); await wait(1000) }
   await remind(); shell('input keyevent KEYCODE_HOME'); await wait(1500)
