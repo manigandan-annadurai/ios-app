@@ -14,7 +14,10 @@
   --ion-tab-bar-background: var(--surface); --ion-tab-bar-border-color: var(--line); --ion-tab-bar-color: var(--muted); --ion-tab-bar-color-selected: var(--brand);
   --ion-color-primary: var(--brand); --ion-color-primary-contrast: var(--on-brand);
 }
-ion-title.title-large { font-weight: 750; letter-spacing: -0.03em; }
+/* The top bar has the colour of the page, below the notch and beside it on a phone held sideways. */
+ion-header.bar { padding: var(--ion-safe-area-top) var(--ion-safe-area-right) 0 var(--ion-safe-area-left); background: var(--canvas); }
+ion-header.bar ion-back-button { --color: var(--ink); --icon-font-size: 26px; --min-width: 40px; --min-height: 44px; --padding-start: 0; --padding-end: 0; }
+ion-header.bar [data-greeting-icon] { width: 40px; height: 40px; border-radius: 14px; }
 ion-tab-button { font-weight: 600; --padding-top: 4px; }
 @keyframes tab-pop { 40% { transform: scale(0.86); } }
 ion-tab-button.tab-selected svg { animation: tab-pop 260ms ease-out; }

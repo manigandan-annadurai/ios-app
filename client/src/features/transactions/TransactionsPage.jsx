@@ -79,7 +79,7 @@ export function TransactionsPage() {
   const goTo = (e, next) => { setParams(old => { const p = new URLSearchParams(old); p.set('page', next); return p }); e.currentTarget.closest('main').scrollIntoView() }
 
   return (
-    <Page title="Transactions" titleAction={<ExportButton size="sm" filters={filters} disabled={!query.data?.count} />}>
+    <Page title="Transactions" line={query.data && `${query.data.count} ${Object.keys(filters).length ? 'found' : 'recorded'}`} titleAction={<ExportButton size="sm" filters={filters} disabled={!query.data?.count} />}>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-0 flex-1 basis-56 md:max-w-md">
           <Search className="pointer-events-none absolute top-3 left-3.5 size-5 text-muted" aria-hidden="true" />

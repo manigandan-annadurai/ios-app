@@ -69,7 +69,7 @@ export function SettingsPage() {
   const { reset, dirty } = form
   useEffect(() => { if (!dirty) reset({ name: known, paydayDay: user.paydayDay ?? '' }) }, [known]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <Page title="Settings">
+    <Page title="Settings" line="Payday, display and backup">
       <div className="space-y-12">
         <Section title="You and your payday">
           <form noValidate onSubmit={form.submit} className="grid max-w-2xl gap-5 pt-5 sm:grid-cols-2">

@@ -101,6 +101,10 @@ To build on a computer with Android Studio: `npm run android:sync`, then `npm ru
 
 ## Phone app features
 
+**The top bar**
+
+Each page has its own top bar with its icon, name, one line from your records (such as "3 overdue") and its main button. It stays in place while the page scrolls. The bar is in `mobile/src/overrides/components/Page.jsx`, the icons are in `mobile/src/icons.js`, and each page passes its own `line`.
+
 **The first start**
 
 Three welcome screens come before setup, and are shown until a name is saved. They return only after "Erase all data". The drawings are in `mobile/src/welcome/scenes.jsx` and their movements in `welcome.css`; their amounts are made up. With reduced motion they are still.

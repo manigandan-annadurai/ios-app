@@ -3,7 +3,7 @@ import { Capacitor, SystemBars } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { IonApp, IonBadge, IonContent, IonLabel, IonPage, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react'
 import { IonReactRouter } from '@ionic/react-router'
-import { ArrowLeftRight, CalendarCheck, CalendarClock, ChartNoAxesColumn, ChevronRight, Ellipsis, HandCoins, LayoutDashboard, PieChart, Plus, Settings, Target, Wallet } from 'lucide-react'
+import { ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, Navigate, Route } from 'react-router'
 import { BrandMark } from '@app/components/BrandMark.jsx'
@@ -32,21 +32,26 @@ import { hideSplash } from './device/splash.js'
 import { LeaveOnBack, TabsBack } from './device/useBackButton.js'
 import { DeviceSync, isPaying } from './device/useDevice.js'
 import { readEntryLink } from './entryLink.js'
+import { PAGE_ICONS } from './icons.js'
 import { PayProvider } from './pay/PayProvider.jsx'
 import { Welcome } from './welcome/Welcome.jsx'
 
 // The browser preview has no app links, so it takes one from the address: /?link=ledgerly://add
 const previewLink = Capacitor.isNativePlatform() ? null : new URLSearchParams(location.search).get('link')
 
-const MORE = [['/accounts', 'Accounts', Wallet], ['/budgets', 'Budgets', PieChart], ['/goals', 'Goals', Target], ['/owed', 'Owed to you', HandCoins], ['/reports', 'Reports', ChartNoAxesColumn], ['/summary', 'Monthly summary', CalendarCheck], ['/settings', 'Settings', Settings]]
+const MORE = [['accounts', 'Accounts'], ['budgets', 'Budgets'], ['goals', 'Goals'], ['owed', 'Owed to you'], ['reports', 'Reports'], ['summary', 'Monthly summary'], ['settings', 'Settings']]
 const MorePage = () => (
-  <Page title="More">
-    <ul className="stagger divide-y border-y">{MORE.map(([to, text, Icon]) => (
-      <li key={to}><Link to={to} className="flex h-14 items-center gap-4 font-semibold"><Icon className="size-5 text-brand" strokeWidth={1.8} aria-hidden="true" /><span className="flex-1">{text}</span><ChevronRight className="size-4 text-muted" aria-hidden="true" /></Link></li>
-    ))}</ul>
+  <Page title="More" line="Accounts, budgets, goals and settings">
+    <ul className="stagger divide-y border-y">{MORE.map(([name, text]) => {
+      const Icon = PAGE_ICONS[name]
+      return <li key={name}><Link to={`/${name}`} className="flex h-14 items-center gap-4 font-semibold"><Icon className="size-5 text-brand" strokeWidth={1.8} aria-hidden="true" /><span className="flex-1">{text}</span><ChevronRight className="size-4 text-muted" aria-hidden="true" /></Link></li>
+    })}</ul>
   </Page>
 )
-const tab = (name, href, label, Icon, late = 0) => <IonTabButton tab={name} href={href}><Icon className="size-[22px]" strokeWidth={1.8} aria-hidden="true" /><IonLabel>{label}</IonLabel>{late > 0 && <IonBadge className="late-badge">{late}<span className="sr-only"> overdue</span></IonBadge>}</IonTabButton>
+const tab = (name, label, late = 0) => {
+  const Icon = PAGE_ICONS[name]
+  return <IonTabButton tab={name} href={`/${name}`}><Icon className="size-[22px]" strokeWidth={1.8} aria-hidden="true" /><IonLabel>{label}</IonLabel>{late > 0 && <IonBadge className="late-badge">{late}<span className="sr-only"> overdue</span></IonBadge>}</IonTabButton>
+}
 // Ionic only renders tab buttons in the bar. This one opens the entry sheet, so it never navigates to its href.
 function AddButton() {
   const openEntry = useEntry()
@@ -85,11 +90,11 @@ function Tabs() {
         <Route path="*" element={<Navigate to="/overview" replace />} />
       </IonRouterOutlet>
       <IonTabBar slot="bottom">
-        {tab('overview', '/overview', 'Overview', LayoutDashboard)}
-        {tab('transactions', '/transactions', 'Transactions', ArrowLeftRight)}
+        {tab('overview', 'Overview')}
+        {tab('transactions', 'Transactions')}
         <AddButton tab="add" href="/add" />
-        {tab('bills', '/bills', 'Bills', CalendarClock, late)}
-        {tab('more', '/more', 'More', Ellipsis)}
+        {tab('bills', 'Bills', late)}
+        {tab('more', 'More')}
       </IonTabBar>
     </IonTabs>
   )

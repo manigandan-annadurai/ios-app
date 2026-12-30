@@ -6,6 +6,7 @@ import { Button } from './Button.jsx'
 import { MonthSwitcher, PrivacyToggle } from './PageParts.jsx'
 
 export * from './PageParts.jsx'
+// The phone app replaces this file. Its top bar also shows line, one short fact about the page, and marks it when alert is set.
 export function Page({ title, titleAction, intro, month, actions, children }) {
   const openEntry = useEntry()
   useEffect(() => { document.title = `${title} · ${brand.name}` }, [title])
@@ -18,7 +19,7 @@ export function Page({ title, titleAction, intro, month, actions, children }) {
         <PrivacyToggle />
         <Button icon={Plus} className="max-md:hidden" aria-label="Add transaction" onClick={() => openEntry()}>Add<span className="max-lg:hidden">transaction</span></Button>
       </header>
-      {intro}
+      {intro && <div className="mb-5">{intro}</div>}
       {children}
     </main>
   )

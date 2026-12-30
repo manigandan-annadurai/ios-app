@@ -2,7 +2,7 @@ import { useMutation } from '@tanstack/react-query'
 import { Download, FileSpreadsheet, FileText } from 'lucide-react'
 import { useState } from 'react'
 import { api, toQuery } from '../lib/api.js'
-import { Button } from './Button.jsx'
+import { PageAction } from './Page.jsx'
 import { Sheet } from './Sheet.jsx'
 
 const KINDS = [['xlsx', 'Excel file', 'Columns, totals and a page by category', FileSpreadsheet], ['csv', 'CSV file', 'Plain text that any other app can read', FileText]]
@@ -12,7 +12,7 @@ export function ExportButton({ filters, disabled, size }) {
   const download = useMutation({ mutationFn: kind => api.download(`/transactions/export.${kind}${toQuery(filters)}`), onSuccess: () => setOpen(false) })
   return (
     <>
-      <Button look="secondary" size={size} icon={Download} disabled={disabled} onClick={() => { download.reset(); setOpen(true) }}>Export</Button>
+      <PageAction size={size} icon={Download} disabled={disabled} onClick={() => { download.reset(); setOpen(true) }}>Export</PageAction>
       {open && (
         <Sheet modal title="Export transactions" onClose={() => setOpen(false)}>
           <ul className="space-y-3">{KINDS.map(([kind, title, note, Icon], i) => (

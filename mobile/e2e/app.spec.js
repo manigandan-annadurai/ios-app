@@ -7,14 +7,14 @@ const shown = page => page.locator(SHOWN)
 // Waits until one page is left on screen and it has the expected title.
 async function arrived(page, title) {
   await expect(shown(page)).toHaveCount(1)
-  await expect(shown(page).locator('ion-title').first()).toHaveText(title)
+  await expect(shown(page).locator('h1').first()).toHaveText(title)
   return shown(page)
 }
 const tab = async (page, name, title = name) => { await page.locator('ion-tab-button', { hasText: name }).click(); return arrived(page, title) }
 const more = async (page, name) => {
   await page.locator('ion-tab-button', { hasText: 'More' }).click()
   await expect(shown(page)).toHaveCount(1)
-  if (await shown(page).locator('ion-title').first().textContent() !== 'More') await page.locator('ion-tab-button', { hasText: 'More' }).click()
+  if (await shown(page).locator('h1').first().textContent() !== 'More') await page.locator('ion-tab-button', { hasText: 'More' }).click()
   await (await arrived(page, 'More')).getByRole('link', { name }).click()
   return arrived(page, name)
 }
@@ -170,15 +170,19 @@ for (const [width, height, scheme] of [[375, 667, 'light'], [390, 844, 'light'],
       await page.goto(path === 'card' ? `/accounts/${demo.cardId}` : path)
       await expect(shown(page)).toHaveCount(1)
       if (title) await arrived(page, title)
+      await page.locator('#splash').waitFor({ state: 'detached' })
       await expect(page.getByRole('status', { name: 'Loading' })).toHaveCount(0)
       await page.waitForTimeout(400)
       const box = async selector => (await page.locator(selector).filter({ visible: true }).first().boundingBox())
-      expect((await box(`${SHOWN} > ion-header ion-buttons`)).y, 'bar is below the notch').toBeGreaterThanOrEqual(notch.top)
+      expect((await box(`${SHOWN} > ion-header h1`)).y, 'bar is below the notch').toBeGreaterThanOrEqual(notch.top)
       const plus = await box('ion-tab-bar button[aria-label="Add transaction"]')
       expect(plus.y + plus.height, 'bar is above the home indicator').toBeLessThanOrEqual(height - notch.bottom)
-      // Overview opens with the greeting, the others with a large title. Both line up with the page edge.
-      if (path === '/overview') await expect(shown(page).getByTestId('greeting')).toBeInViewport({ ratio: 1 })
-      else expect(await page.locator(`${SHOWN} ion-title.title-large`).evaluate(t => t.getBoundingClientRect().left + parseFloat(getComputedStyle(t).paddingLeft))).toBeCloseTo(16, 0)
+      // Overview shows the greeting in the bar, the others their name and one line. Nothing in it is cut off.
+      const bar = shown(page).locator('ion-header.bar')
+      await expect(bar.getByTestId(path === '/overview' ? 'greeting' : 'bar-line')).toBeInViewport({ ratio: 1 })
+      if (path !== '/overview') await expect(bar.getByTestId('bar-line')).toHaveText(/\S/)
+      await expect(bar, 'only Overview has no line under the bar').toHaveCSS('border-bottom-width', path === '/overview' ? '0px' : '1px')
+      expect(await bar.evaluate(b => [...b.querySelectorAll('.truncate')].filter(e => e.scrollWidth > e.clientWidth).map(e => e.textContent)), 'cut off in the bar').toEqual([])
       const found = await shown(page).evaluate(el => [...el.querySelectorAll('main *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && r.right > innerWidth + 1 && !e.closest('.sr-only, svg') }).slice(0, 4).map(e => `${e.tagName} ${e.textContent.slice(0, 30)}`))
       expect(found, path).toEqual([])
       const name = `${path.replace('/', '')}-${width}-${scheme}`
@@ -188,6 +192,27 @@ for (const [width, height, scheme] of [[375, 667, 'light'], [390, 844, 'light'],
     expect(problems).toEqual([])
   })
 }
+test('the top bar follows the records, hides amounts and stays in place', async ({ page }) => {
+  const problems = watch(page)
+  await loadDemo(page, await demoFile())
+  await page.goto('/transactions')
+  let view = await arrived(page, 'Transactions')
+  const line = () => view.getByTestId('bar-line')
+  await expect(line()).toHaveText(/^\d+ recorded$/)
+  await view.getByRole('button', { name: 'Spent' }).click()
+  await expect(line()).toHaveText(/^\d+ found$/)
+  view = await tab(page, 'Bills', 'Bills & debt')
+  await expect(line()).toHaveText(/^3 overdue, ₹/)
+  await view.locator('ion-content').evaluate(async c => (await c.getScrollElement()).scrollTo(0, 500))
+  await expect(view.getByRole('button', { name: 'Add commitment' }).first()).toBeInViewport({ ratio: 1 })
+  await view.getByRole('button', { name: 'Hide amounts' }).click()
+  await expect(line()).toHaveText('3 overdue, ₹••••')
+  view = await more(page, 'Budgets')
+  await expect(line()).toHaveText(/^₹•••• (left|over) in [A-Z][a-z]+$/)
+  await view.locator('ion-back-button').click()
+  await arrived(page, 'More')
+  expect(problems).toEqual([])
+})
 test('a linked category opens its transactions and back returns', async ({ page }) => {
   const problems = watch(page)
   await loadDemo(page, await demoFile())

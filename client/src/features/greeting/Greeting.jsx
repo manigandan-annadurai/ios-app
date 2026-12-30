@@ -45,8 +45,8 @@ export function Greeting({ action }) {
   const Icon = ICONS[part]
   const named = hasName(user)
   return (
-    <div className="mb-5 flex items-center gap-3">
-      <span className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-brand-soft text-brand" aria-hidden="true"><Icon key={part} className="sun-up size-[22px]" strokeWidth={1.8} /></span>
+    <div className="flex items-center gap-3">
+      <span data-greeting-icon className="grid size-11 shrink-0 place-items-center overflow-hidden rounded-full bg-brand-soft text-brand" aria-hidden="true"><Icon key={part} className="sun-up size-[22px]" strokeWidth={1.8} /></span>
       <div className="min-w-0 flex-1">
         <p data-testid="greeting"><span className="block text-sm text-muted">Good {part}{named && ', '}</span>{named && <span key={user.name} className="reveal block truncate text-xl leading-tight font-bold tracking-tight">{user.name}</span>}</p>
         {!named && <button type="button" onClick={() => setAsking(true)} className="link min-h-7 text-left">Add your name</button>}

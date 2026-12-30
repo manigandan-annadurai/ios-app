@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { Button } from '../../components/Button.jsx'
 import { FormError, MoneyField, SelectField, TextField } from '../../components/Field.jsx'
 import { Money } from '../../components/Money.jsx'
-import { Page } from '../../components/Page.jsx'
+import { Page, PageAction } from '../../components/Page.jsx'
 import { ConfirmDialog, Sheet } from '../../components/Sheet.jsx'
 import { Badge, Empty, Loaded } from '../../components/Status.jsx'
 import { useToast } from '../../components/Toast.jsx'
@@ -77,7 +77,7 @@ export function GoalsPage() {
   const [sheet, setSheet] = useState(null)
   const close = () => setSheet(null)
   return (
-    <Page title="Goals" actions={<Button look="secondary" icon={Plus} onClick={() => setSheet({ form: true })}>Add goal</Button>}>
+    <Page title="Goals" line={query.data && (query.data.length ? <><Money paise={query.data.reduce((n, g) => n + g.savedPaise, 0)} /> reserved</> : 'No goals yet')} actions={<PageAction icon={Plus} short="Add" onClick={() => setSheet({ form: true })}>Add goal</PageAction>}>
       <Loaded query={query}>{goals => goals.length === 0 ? (
         <Empty icon={Target} title="No goals yet" action={<Button onClick={() => setSheet({ form: true })}>Add goal</Button>}>Reserve money for an emergency fund, a gold purchase or a trip. It stays in your account and stops counting as free.</Empty>
       ) : <>

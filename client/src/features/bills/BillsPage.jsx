@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Button, IconButton } from '../../components/Button.jsx'
 import { Glyph } from '../../components/Glyph.jsx'
 import { Money } from '../../components/Money.jsx'
-import { Page, Section } from '../../components/Page.jsx'
+import { Page, PageAction, Section } from '../../components/Page.jsx'
 import { Badge, Empty, Loaded, Progress } from '../../components/Status.jsx'
 import { daysBetween, dueText, lateText, formatDate, formatDay } from '../../lib/dates.js'
 import { toInput } from '../../lib/money.js'
@@ -21,10 +21,11 @@ export function BillsPage() {
   const openEntry = useEntry()
   const [sheet, setSheet] = useState(null)
   const [all, setAll] = useState(false)
+  const overdue = (query.data?.obligations ?? []).filter(o => o.overdue)
   const close = () => setSheet(null)
   const liquid = names.accounts.filter(a => a.type !== 'credit' && !a.archived)
   return (
-    <Page title="Bills & debt" actions={<Button look="secondary" icon={Plus} onClick={() => setSheet({ form: true })}>Add commitment</Button>}>
+    <Page title="Bills & debt" alert={overdue.length > 0} line={query.data && (overdue.length ? <>{overdue.length} overdue, <Money paise={owed(overdue)} /></> : 'Nothing overdue')} actions={<PageAction icon={Plus} short="Add" onClick={() => setSheet({ form: true })}>Add commitment</PageAction>}>
       <Loaded query={query}>{data => {
         const { today, obligations, occurrences, commitments } = data
         const find = id => occurrences.find(o => o.id === id)

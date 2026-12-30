@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight, Eye, EyeOff } from 'lucide-react'
 import { useSearchParams } from 'react-router'
 import { formatMonth, monthOf, shiftMonth } from '../lib/dates.js'
 import { useSession, useToday } from '../lib/session.jsx'
-import { IconButton } from './Button.jsx'
+import { Button, IconButton } from './Button.jsx'
 
 // ahead is how many months past this one can be opened. With -1 only finished months can, and the last one is shown first.
 export function useMonth(ahead = 0) {
@@ -24,6 +24,8 @@ export function MonthSwitcher({ month, setMonth, current, latest }) {
     </div>
   )
 }
+// The main button of a page. The phone app has less room and shows the short word instead.
+export const PageAction = ({ short, children, ...rest }) => <Button look="secondary" {...rest}>{children}</Button>
 export function PrivacyToggle() {
   const { user, setPreference } = useSession()
   const hidden = user.hideAmounts

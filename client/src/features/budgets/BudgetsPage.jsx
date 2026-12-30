@@ -7,12 +7,12 @@ import { Button } from '../../components/Button.jsx'
 import { FormError, MoneyField, SelectField } from '../../components/Field.jsx'
 import { Glyph } from '../../components/Glyph.jsx'
 import { Money } from '../../components/Money.jsx'
-import { Page, Section, useMonth } from '../../components/Page.jsx'
+import { Page, PageAction, Section, useMonth } from '../../components/Page.jsx'
 import { Sheet } from '../../components/Sheet.jsx'
 import { Badge, Empty, Loaded, Progress } from '../../components/Status.jsx'
 import { useToast } from '../../components/Toast.jsx'
 import { api } from '../../lib/api.js'
-import { formatMonth, monthRange } from '../../lib/dates.js'
+import { formatMonth, formatShortMonth, monthRange } from '../../lib/dates.js'
 import { useApiForm, useSave } from '../../lib/form.js'
 import { rupees, toInput } from '../../lib/money.js'
 import { useApi, useNames } from '../../lib/queries.js'
@@ -50,9 +50,10 @@ export function BudgetsPage() {
   const [editing, setEditing] = useState(null)
   const copy = useSave({ save: () => api.post('/budgets/copy', { month: month.month }), onDone: () => toast('Copied limits from the month before') })
   const { from, to } = monthRange(month.month)
+  const left = query.data?.items.reduce((n, b) => n + b.limitPaise - b.spentPaise, 0)
   const rowsFor = id => `/transactions?types=expense,refund&categoryId=${id}&from=${from}&to=${to}`
   return (
-    <Page title="Budgets" month={month} actions={<Button look="secondary" icon={Plus} onClick={() => setEditing({})}>Set budget</Button>}>
+    <Page title="Budgets" alert={left < 0} line={query.data && (query.data.items.length ? <><Money paise={Math.abs(left)} /> {left < 0 ? 'over' : 'left'} in {formatShortMonth(month.month)}</> : 'No budgets yet')} month={month} actions={<PageAction icon={Plus} short="Set" onClick={() => setEditing({})}>Set budget</PageAction>}>
       <Loaded query={query}>{data => {
         const sum = key => data.items.reduce((n, b) => n + b[key], 0)
         const spent = sum('spentPaise')

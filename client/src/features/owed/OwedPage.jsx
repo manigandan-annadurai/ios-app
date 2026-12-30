@@ -16,7 +16,7 @@ export function OwedPage() {
   const openEntry = useEntry()
   const edit = useMutation({ mutationFn: id => api.get(`/transactions/${id}`), onSuccess: transaction => openEntry({ transaction }) })
   return (
-    <Page title="Owed to you">
+    <Page title="Owed to you" line={query.data && (query.data.people.length ? <><Money paise={query.data.totalPaise} /> from {query.data.people.length} {query.data.people.length === 1 ? 'person' : 'people'}</> : 'Nothing owed')}>
       {edit.isError && <p role="alert" className="mb-4 text-sm font-medium text-danger">{edit.error.message}</p>}
       <Loaded query={query}>{data => !data.people.length ? (
         <Empty icon={HandCoins} title="Nobody owes you anything" action={<Button onClick={() => openEntry()}>Add transaction</Button>}>When you pay for others, add the expense and choose “Split with others”. What they owe is listed here until they pay you back.</Empty>

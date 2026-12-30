@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { Button } from '../../components/Button.jsx'
 import { Money } from '../../components/Money.jsx'
-import { Page, Section } from '../../components/Page.jsx'
+import { Page, PageAction, Section } from '../../components/Page.jsx'
 import { Badge, Empty, Loaded } from '../../components/Status.jsx'
 import { useAccounts } from '../../lib/queries.js'
 import { useEntry } from '../transactions/EntryProvider.jsx'
@@ -17,7 +17,7 @@ export function AccountsPage() {
   const openEntry = useEntry()
   const [adding, setAdding] = useState(false)
   return (
-    <Page title="Accounts" actions={<Button look="secondary" icon={Plus} onClick={() => setAdding(true)}>Add account</Button>}>
+    <Page title="Accounts" line={query.data && <>Total <Money paise={total(query.data.filter(a => !a.archived && a.type !== 'credit'), 'balancePaise')} /></>} actions={<PageAction icon={Plus} short="Add" onClick={() => setAdding(true)}>Add account</PageAction>}>
       <Loaded query={query}>{accounts => {
         const active = accounts.filter(a => !a.archived)
         const liquid = active.filter(a => a.type !== 'credit')

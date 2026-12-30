@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { Button } from '../../components/Button.jsx'
 import { Money } from '../../components/Money.jsx'
-import { Page, Section } from '../../components/Page.jsx'
+import { Page, PageAction, Section } from '../../components/Page.jsx'
 import { Badge, Loaded } from '../../components/Status.jsx'
 import { formatFullDate } from '../../lib/dates.js'
 import { useAccounts, useApi, useNames } from '../../lib/queries.js'
@@ -12,6 +12,7 @@ import { TransactionList } from '../transactions/TransactionList.jsx'
 import { AccountForm, StatementForm } from './AccountForms.jsx'
 import { CreditUse, Fact, StatementFacts } from './CardFacts.jsx'
 
+const KIND = { savings: 'Savings', cash: 'Cash', credit: 'Credit card' }
 export function AccountPage() {
   const { id } = useParams()
   const navigate = useNavigate()
@@ -24,7 +25,7 @@ export function AccountPage() {
   const [statement, setStatement] = useState(null)
   const a = query.data
   return (
-    <Page title={a?.name ?? 'Account'} actions={a && <Button look="secondary" icon={Pencil} onClick={() => setEditing(true)}>Edit</Button>}>
+    <Page title={a?.name ?? 'Account'} line={a && KIND[a.type]} actions={a && <PageAction icon={Pencil} onClick={() => setEditing(true)}>Edit</PageAction>}>
       <Link to="/accounts" data-web-back className="mb-6 -mt-4 inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-brand hover:underline"><ArrowLeft className="size-4" aria-hidden="true" />All accounts</Link>
       <Loaded query={query}>{() => (
         <div className="space-y-12">
