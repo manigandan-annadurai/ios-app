@@ -23,6 +23,7 @@ import { SettingsPage } from '@app/features/settings/SettingsPage.jsx'
 import { SummaryPage } from '@app/features/summary/SummaryPage.jsx'
 import { EntryProvider, useEntry } from '@app/features/transactions/EntryProvider.jsx'
 import { TransactionsPage } from '@app/features/transactions/TransactionsPage.jsx'
+import { hasName } from '@app/lib/person.js'
 import { useApi } from '@app/lib/queries.js'
 import { useSession } from '@app/lib/session.jsx'
 import { Ledgerly } from './device/bridge.js'
@@ -32,6 +33,7 @@ import { LeaveOnBack, TabsBack } from './device/useBackButton.js'
 import { DeviceSync, isPaying } from './device/useDevice.js'
 import { readEntryLink } from './entryLink.js'
 import { PayProvider } from './pay/PayProvider.jsx'
+import { Welcome } from './welcome/Welcome.jsx'
 
 // The browser preview has no app links, so it takes one from the address: /?link=ledgerly://add
 const previewLink = Capacitor.isNativePlatform() ? null : new URLSearchParams(location.search).get('link')
@@ -93,6 +95,12 @@ function Tabs() {
   )
 }
 const Plain = ({ children }) => <IonPage><IonContent><div className="pt-(--ion-safe-area-top) pb-(--ion-safe-area-bottom)">{children}</div></IonContent></IonPage>
+function FirstTime({ opened }) {
+  const { user } = useSession()
+  const [welcomed, setWelcomed] = useState(hasName(user))
+  if (welcomed) return <Plain><OnboardingPage /></Plain>
+  return <IonPage><IonContent scrollY={false}><Welcome started={opened} onDone={() => setWelcomed(true)} /></IonContent></IonPage>
+}
 export function App() {
   const { user, status, error, retry } = useSession()
   const ready = Boolean(user) || status === 'error'
@@ -103,15 +111,16 @@ export function App() {
     if (!Capacitor.isNativePlatform()) return
     if (!opened) return // light text stays while the green splash is up
     const update = async () => {
-      const dark = document.documentElement.dataset.theme === 'dark'
+      const { theme, scene } = document.documentElement.dataset
+      const dark = Boolean(scene) || theme === 'dark'
       const style = dark ? Style.Dark : Style.Light
       if (!isAndroid) return StatusBar.setStyle({ style })
       await SystemBars.setStyle({ style }) // Capacitor remembers it, and sets the colour behind the bars back each time
-      await Ledgerly.setBars({ dark, color: getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() })
+      await Ledgerly.setBars({ dark, color: scene ? '#10483d' : getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() })
     }
     update()
     const observer = new MutationObserver(update)
-    observer.observe(document.documentElement, { attributeFilter: ['data-theme'] })
+    observer.observe(document.documentElement, { attributeFilter: ['data-theme', 'data-scene'] })
     return () => observer.disconnect()
   }, [opened])
   return (
@@ -119,7 +128,7 @@ export function App() {
       <ToastProvider>
         {!user?.onboarded && <LeaveOnBack />}
         {!user ? <Plain><div className="px-6 py-12"><BrandMark /><div className="mt-8">{status === 'error' ? <LoadError error={error} retry={retry} /> : <LoadingRows rows={3} />}</div></div></Plain>
-          : !user.onboarded ? <Plain><OnboardingPage /></Plain>
+          : !user.onboarded ? <FirstTime opened={opened} />
             : <IonReactRouter><EntryProvider><PayProvider><EntryLinks /><DeviceSync /><TabsBack /><Tabs /></PayProvider></EntryProvider></IonReactRouter>}
       </ToastProvider>
     </IonApp>

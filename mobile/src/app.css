@@ -3,6 +3,8 @@
 @import '@ionic/react/css/structure.css' layer(ionic);
 @import '../../client/src/styles/index.css';
 @source '../../client/src';
+/* A phone on its side. */
+@custom-variant short (@media (max-height: 500px));
 
 /* Ionic components take the shared design tokens, so light and dark follow the same switch. */
 :root {

@@ -1,0 +1,40 @@
+/* The welcome screens. Everything sits still at its final place, so without motion the same pictures simply show. */
+.welcome { --at: 0; background: linear-gradient(to bottom right, #17695a, #10483d 45%, #0a2b25); color: #f6f7f3; }
+/* Android can paint one flat colour behind its bars, so the page meets them in that colour (setBars in App.jsx). */
+.welcome[data-android] { background: linear-gradient(to bottom, #10483d, #17695a 40%, #10483d); }
+.welcome :focus-visible { outline-color: #c5f4d8; }
+.w-back { position: absolute; inset: 0; width: 100%; height: 100%; }
+.w-back .turning { transform-origin: 330px 170px; transform: rotate(calc(var(--at) * -70deg)); }
+.w-back .drifting { transform: translateX(calc(var(--at) * -26px)); }
+.w-scene g, .w-scene circle, .w-scene rect { transform-box: fill-box; transform-origin: center; }
+.w-scene :is(.w-rise, .w-drop, .w-pop, .w-type, .w-shut) { opacity: 0; }
+.w-scene[data-on='true'] :is(.w-rise, .w-drop, .w-pop, .w-type, .w-shut) { opacity: 1; }
+.w-scene[data-on='true'] .w-rise { animation: w-rise 620ms cubic-bezier(0.2, 0.8, 0.2, 1) var(--wait) backwards; }
+.w-scene[data-on='true'] .w-drop { animation: w-drop 560ms cubic-bezier(0.5, 0, 0.8, 0.6) var(--wait) backwards; }
+.w-scene[data-on='true'] .w-pop { animation: w-pop 460ms cubic-bezier(0.3, 1.5, 0.5, 1) var(--wait) backwards; }
+.w-scene[data-on='true'] .w-type { animation: w-type 500ms steps(5) 750ms backwards; }
+.w-scene[data-on='true'] .w-choose { animation: w-choose 260ms ease-out 1250ms backwards; }
+.w-scene[data-on='true'] .w-chosen { animation: w-chosen 260ms ease-out 1250ms backwards; }
+.w-scene[data-on='true'] .w-press { animation: w-press 300ms ease-in-out 1550ms; }
+.w-scene[data-on='true'] .w-ring { animation: w-ring 900ms ease-out 1900ms both; }
+.w-scene[data-on='true'] .w-shut { animation: w-shut 380ms cubic-bezier(0.5, 0, 0.6, 1.5) 1150ms backwards; }
+/* Three slow, small rounds, then rest. */
+.w-scene[data-on='true'] .w-float { animation: w-float 3.6s ease-in-out calc(var(--wait) + 460ms) 3; }
+.w-scene[data-on='true'] .w-orbit { animation: w-orbit 24s linear; }
+@keyframes w-rise { from { opacity: 0; transform: translateY(46px); } }
+@keyframes w-drop { from { opacity: 0; transform: translateY(-118px); } 25% { opacity: 1; } }
+@keyframes w-pop { from { opacity: 0; transform: scale(0.3); } }
+@keyframes w-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+@keyframes w-choose { from { fill: #ebeee7; transform: scale(0.8); } }
+@keyframes w-chosen { from { fill: #152c29; } }
+@keyframes w-press { 50% { transform: scale(0.93); } }
+@keyframes w-ring { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(2); } }
+@keyframes w-shut { from { opacity: 1; transform: translateY(-9px); } }
+@keyframes w-float { 50% { transform: translateY(-6px); } }
+@keyframes w-orbit { to { transform: rotate(90deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .w-back :is(.turning, .drifting) { transform: none; }
+  .w-scene :is(.w-rise, .w-drop, .w-pop, .w-type, .w-shut) { opacity: 1; }
+  .w-scene * { animation: none !important; }
+  .w-ring { opacity: 0; }
+}

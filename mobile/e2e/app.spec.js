@@ -30,6 +30,7 @@ function watch(page) {
 }
 async function setUp(page, address = '/') {
   await page.goto(address)
+  await page.getByRole('button', { name: 'Skip' }).click()
   await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible()
   await page.screenshot({ path: '../test-results/shots-ios/onboarding.png' })
   await page.getByLabel('Your name').fill('Priya')
@@ -89,9 +90,9 @@ test('set up, add with the keypad, relaunch, edit, export, delete and erase', as
   view = await more(page, 'Settings')
   await view.getByRole('button', { name: 'Erase all data' }).click()
   await (await dialog(page, 'Erase all data?')).getByRole('button', { name: 'Erase' }).click()
-  await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'See what is free to spend' })).toBeVisible()
   await page.reload()
-  await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'See what is free to spend' })).toBeVisible()
   expect(problems).toEqual([])
 })
 
@@ -321,7 +322,7 @@ test('lock and reminder settings are kept, feed the widget, and are erased', asy
   await expect.poll(async () => (await saved()).widget.amount).toBe('₹••••')
   await view.getByRole('button', { name: 'Erase all data' }).click()
   await (await dialog(page, 'Erase all data?')).getByRole('button', { name: 'Erase' }).click()
-  await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'See what is free to spend' })).toBeVisible()
   expect((await saved())?.lockOn ?? false).toBe(false)
   expect(problems).toEqual([])
 })
@@ -341,7 +342,7 @@ for (const scheme of ['light', 'dark']) {
     await expect(splash.locator('path').first()).toBeHidden()
     release()
     await expect(splash).toHaveClass('done')
-    await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'See what is free to spend' })).toBeVisible()
     await expect(splash).toHaveCount(0)
     expect(problems).toEqual([])
   })
@@ -375,6 +376,7 @@ test('the name is asked for, saved, greeted by the time of day and changed', asy
   const problems = watch(page)
   await page.clock.install({ time: new Date('2026-12-29T03:00:00Z') }) // 8:30 am in India
   await page.goto('/')
+  await page.getByRole('button', { name: 'Skip' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.getByText('Enter a name.')).toBeVisible()
   await page.getByLabel('Your name').fill('  Priya  ')
@@ -682,7 +684,7 @@ test('save a backup, erase, and restore it during setup', async ({ page }) => {
 
   await view.getByRole('button', { name: 'Erase all data' }).click()
   await (await dialog(page, 'Erase all data?')).getByRole('button', { name: 'Erase' }).click()
-  await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeVisible()
+  await page.getByRole('button', { name: 'Skip' }).click()
   await page.getByLabel('Backup file').setInputFiles({ name: 'other.json', mimeType: 'application/json', buffer: Buffer.from('{}') })
   await expect(page.getByText('This is not an MG Wallet backup.')).toBeVisible()
   await page.getByLabel('Backup file').setInputFiles({ name: 'MG-Wallet-backup.json', mimeType: 'application/json', buffer: await readFile(file) })
@@ -704,7 +706,7 @@ for (const motion of ['no-preference', 'reduce']) {
     await page.addInitScript(() => { window.previewLock = new Promise(done => { window.unlock = done }) })
     await page.goto('/')
     const splash = page.locator('#splash')
-    await expect(page.getByRole('heading', { name: 'What should we call you?' })).toBeAttached()
+    await expect(page.getByRole('heading', { name: 'See what is free to spend' })).toBeAttached()
     await page.waitForTimeout(1500)
     await expect(splash).not.toHaveClass('done')
     const names = await page.evaluate(() => new Promise(done => {
@@ -873,4 +875,58 @@ test('on Android the words, the photo buttons and the back button fit the phone'
   await back()
   await arrived(page, 'More')
   expect(problems).toEqual([])
+})
+for (const [name, width, height, scheme, address] of [['390-light', 390, 844, 'light', '/'], ['390-dark', 390, 844, 'dark', '/'], ['320-android', 320, 568, 'light', '/?phone=android'], ['landscape', 844, 390, 'light', '/']]) {
+  test(`the welcome screens lead into setup and are shown once, ${name}`, async ({ page }) => {
+    const problems = watch(page)
+    await page.setViewportSize({ width, height })
+    await page.emulateMedia({ colorScheme: scheme })
+    await page.goto(address)
+    await expect(page.locator('#splash')).toHaveCount(0)
+    const titles = ['See what is free to spend', 'Add an expense in seconds', 'Your records stay with you']
+    for (const [i, title] of titles.entries()) {
+      const heading = page.getByRole('heading', { name: title })
+      await expect(heading).toBeInViewport({ ratio: 1 })
+      if (i) await expect(heading).toBeFocused()
+      await expect(page.locator('section:not([inert])')).toHaveCount(1) // a screen reader and Tab only meet this page
+      await page.waitForTimeout(2600) // the picture is complete
+      const button = await page.getByRole('button', { name: i === 2 ? 'Set up MG Wallet' : 'Continue' }).boundingBox()
+      expect(button.x).toBeGreaterThan(20)
+      expect(button.x + button.width).toBeLessThan(width - 20)
+      const cut = await heading.evaluate(h => { const box = h.closest('section').getBoundingClientRect(); return [...h.closest('section').querySelectorAll('*')].filter(e => { const r = e.getBoundingClientRect(); return !e.closest('.overflow-hidden') && (r.right > box.right + 1 || r.left < box.left - 1) }).length })
+      expect(cut, title).toBe(0)
+      await page.screenshot({ path: `../test-results/shots-ios/welcome-${name}-${i + 1}.png` })
+      await page.getByRole('button', { name: i === 2 ? 'Set up MG Wallet' : 'Continue' }).click()
+    }
+    await page.getByLabel('Your name').fill('Priya')
+    await page.getByRole('button', { name: 'Continue' }).click()
+    await expect(page.getByText('Step 2 of 4')).toBeVisible()
+    await page.reload()
+    await expect(page.getByText('Step 1 of 3')).toBeVisible()
+    expect(problems).toEqual([])
+  })
+}
+test('the welcome screens can be swiped, and Back returns to the one before', async ({ page }) => {
+  await page.goto('/?phone=android')
+  await expect(page.locator('#splash')).toHaveCount(0)
+  await page.locator('section').first().evaluate(s => s.parentElement.scrollTo({ left: s.clientWidth }))
+  await expect(page.getByRole('heading', { name: 'Add an expense in seconds' })).toBeInViewport()
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.waitForTimeout(500)
+  await expect(page.getByRole('heading', { name: 'Add an expense in seconds' })).toBeInViewport()
+  await page.evaluate(() => document.dispatchEvent(new Event('backbutton')))
+  await expect(page.getByRole('heading', { name: 'See what is free to spend' })).toBeInViewport()
+})
+test('the welcome pictures move once, and are simply there with less motion', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('#splash')).toHaveCount(0)
+  const moving = () => page.evaluate(() => document.querySelector('.welcome').getAnimations({ subtree: true }).filter(a => a.animationName).length)
+  expect(await moving()).toBeGreaterThan(5)
+  expect(await page.evaluate(() => document.querySelector('.welcome').getAnimations({ subtree: true }).every(a => a.effect.getTiming().iterations <= 3))).toBe(true)
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.reload()
+  await expect(page.locator('#splash')).toHaveCount(0)
+  expect(await moving()).toBe(0)
+  for (const text of ['Bills', 'Goals', '₹32,500']) expect(await page.locator('[data-on=true] text', { hasText: text }).evaluate(t => { for (let e = t; e; e = e.parentElement) if (getComputedStyle(e).opacity === '0') return false; return true })).toBe(true)
+  await page.screenshot({ path: '../test-results/shots-ios/welcome-still.png' })
 })

@@ -76,7 +76,11 @@ console.log('Web view:', shell('dumpsys webviewupdate | grep -m1 "Current WebVie
 await step('first start creates the default categories', async () => {
   start()
   const found = await until('categories', () => Number(query('SELECT COUNT(*) FROM categories')))
-  await wait(6000); picture('first-start')
+  await until('the welcome screens', () => inPage(() => document.querySelector('.w-scene[data-on=true]') !== null))
+  await wait(4000); picture('first-start')
+  await press('button', 'Continue'); await wait(3500); picture('welcome-2')
+  await press('button', 'Continue'); await wait(3500); picture('welcome-3'); back(); await wait(1500)
+  if (!inFront().includes(APP)) throw new Error('Back left the app instead of showing the page before')
   return found
 })
 await step('records from the first database version are updated', async () => {

@@ -99,6 +99,10 @@ To build on a computer with Android Studio: `npm run android:sync`, then `npm ru
 
 ## Phone app features
 
+**The first start**
+
+Three welcome screens come before setup, and are shown until a name is saved. They return only after "Erase all data". The drawings are in `mobile/src/welcome/scenes.jsx` and their movements in `welcome.css`; their amounts are made up. With reduced motion they are still.
+
 **Add an expense after paying with Google Pay**
 
 The link `ledgerly://add` opens the Add screen with UPI selected. `amount`, `note` and `merchant` are optional, as in `ledgerly://add?amount=120&note=Lunch`. Nothing is saved until you tap Save. Neither phone lets apps see Google Pay payments. On an iPhone, the link can be opened by an automation in the Shortcuts app:
