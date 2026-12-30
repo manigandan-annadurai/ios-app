@@ -103,7 +103,7 @@ export function PageArt({ page }) {
     <div slot="fixed" className="scenery" data-testid="page-art" data-page={page} style={{ '--c': `var(${PAGE_TINTS[page]})` }} aria-hidden="true">
       <div className="wash">
         <svg className="art-top" viewBox="0 0 390 420" width="390" height="420">{TOPS[page]}</svg>
-        <svg className="art-foot" viewBox="0 502 390 300" width="390" height="300">{FEET[page]}</svg>
+        <svg className="art-foot" viewBox="0 462 390 340" width="390" height="340">{FEET[page]}</svg>
       </div>
     </div>
   )
