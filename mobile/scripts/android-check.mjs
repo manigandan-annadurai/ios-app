@@ -151,6 +151,24 @@ await step('back closes a sheet, returns to Overview, then leaves', async () => 
   await wait(1000); back()
   await until('the app to leave', () => !inFront().includes(APP), 10)
 })
+await step('the strip behind the clock has the colour of the page, and never blinks', async () => {
+  start()
+  // The raw picture starts with its width, height and format, then four bytes for each point.
+  const strip = () => { const p = adb(['exec-out', 'screencap']); const at = p.length - p.readUInt32LE(0) * p.readUInt32LE(4) * 4 + (p.readUInt32LE(0) * 4 + p.readUInt32LE(0) / 2) * 4; return [...p.subarray(at, at + 3)].join() }
+  await until('Overview', async () => await path() === '/overview' && strip() !== '16,72,61', 20)
+  const seen = {}
+  for (const name of ['Transactions', 'Bills', 'More', 'Overview']) {
+    await press('ion-tab-button', name)
+    const colours = []; for (const end = Date.now() + 1500; Date.now() < end;) colours.push(strip())
+    seen[name] = colours.at(-1)
+    if (colours.includes('16,72,61')) throw new Error(`${name} turned green: ${colours.join(' ')}`)
+  }
+  if (new Set(Object.values(seen)).size !== 4) throw new Error(`Pages share a colour: ${JSON.stringify(seen)}`)
+  shell('cmd uimode night yes'); await wait(2500); const dark = strip(); picture('dark')
+  shell('cmd uimode night no'); await wait(2500); const light = strip()
+  if (light !== seen.Overview || dark === '16,72,61') throw new Error(`After the phone changed its theme: ${dark}, then ${light}`)
+  return JSON.stringify({ ...seen, dark })
+})
 await step('a backup is saved to a chosen place', async () => {
   start()
   await press('ion-tab-button', 'More')

@@ -1,5 +1,5 @@
 import { App as Device } from '@capacitor/app'
-import { Capacitor, SystemBars, SystemBarType } from '@capacitor/core'
+import { Capacitor } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { IonApp, IonBadge, IonContent, IonLabel, IonPage, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react'
 import { IonReactRouter } from '@ionic/react-router'
@@ -131,10 +131,8 @@ export function App() {
       const { theme, scene, page, part } = document.documentElement.dataset
       const dark = Boolean(scene) || theme === 'dark'
       const darkTop = dark || (page === 'overview' && part === 'night')
-      const style = darkTop ? Style.Dark : Style.Light
-      if (!isAndroid) return StatusBar.setStyle({ style })
-      await SystemBars.setStyle({ style, bar: SystemBarType.StatusBar })
-      await SystemBars.setStyle({ style: dark ? Style.Dark : Style.Light, bar: SystemBarType.NavigationBar }) // Capacitor remembers it, and sets the colour behind the bars back each time
+      if (!isAndroid) return StatusBar.setStyle({ style: darkTop ? Style.Dark : Style.Light })
+      // Capacitor's own SystemBars paints the strip behind the bars green each time, which would blink on every page.
       const color = scene ? '#10483d' : getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim()
       await Ledgerly.setBars({ dark, darkTop, color, topColor: scene ? color : topColour(page, part, dark) })
     }

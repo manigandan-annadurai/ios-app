@@ -6,7 +6,6 @@ import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import androidx.activity.result.ActivityResult;
@@ -187,11 +186,8 @@ public class LedgerlyPlugin extends Plugin {
     public void setBars(PluginCall call) {
         getActivity().runOnUiThread(() -> {
             boolean dark = call.getBoolean("dark", false);
-            page().lightBars(!call.getBoolean("darkTop", dark), !dark);
-            // Seen only where the page does not reach behind the bars. The page covers the middle, where one colour turns into the other.
             String color = call.getString("color", "#10483d");
-            int page = WebColor.parseColor(color), top = WebColor.parseColor(call.getString("topColor", color));
-            page().getWindow().getDecorView().setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { top, top, page, page }));
+            page().setBars(!call.getBoolean("darkTop", dark), !dark, WebColor.parseColor(call.getString("topColor", color)), WebColor.parseColor(color));
             call.resolve();
         });
     }

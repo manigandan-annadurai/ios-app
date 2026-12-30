@@ -2,6 +2,8 @@ package com.example.ledgerly;
 
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.res.Configuration;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.os.Environment;
 import android.os.SystemClock;
@@ -20,6 +22,7 @@ public class MainActivity extends BridgeActivity {
     private AppLock lock;
     private long startedAt; // 0 while the app is not on screen
     private boolean goBack;
+    private Runnable bars; // the colours of the bars, as the page last asked for them
 
     @Override
     protected void onCreate(Bundle state) {
@@ -80,6 +83,23 @@ public class MainActivity extends BridgeActivity {
     }
 
     void lightBars(boolean lightPage) { lightBars(lightPage, lightPage); }
+
+    /** Text and colours of the status and navigation bars, all in one frame. */
+    void setBars(boolean lightTop, boolean lightPage, int top, int page) {
+        bars = () -> {
+            lightBars(lightTop, lightPage);
+            // Seen only where the page does not reach behind the bars. The page covers the middle, where one colour turns into the other.
+            getWindow().getDecorView().setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[] { top, top, page, page }));
+        };
+        bars.run();
+    }
+
+    /** Capacitor sets its own bar colours a moment after the phone is turned or changes its theme. These come after it. */
+    @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        if (bars != null) getWindow().getDecorView().post(() -> bars.run());
+    }
 
     void lightBars(boolean lightTop, boolean lightPage) {
         var bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
