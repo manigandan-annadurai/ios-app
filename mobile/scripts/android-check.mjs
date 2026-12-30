@@ -1,5 +1,4 @@
 // Runs the Android app on a simulated phone with made-up records. Only the GitHub build uses it: node android-check.mjs debug.apk release.apk folder
-import { _android } from '@playwright/test'
 import { execFileSync, spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { MIGRATIONS } from '../src/local/schema.js'
@@ -48,16 +47,37 @@ async function tap(pattern) {
   shell(`input tap ${(at[0] + at[2]) >> 1} ${(at[1] + at[3]) >> 1}`)
 }
 const back = () => shell('input keyevent KEYCODE_BACK')
-const [device] = await _android.devices()
-const openPage = async () => (await device.webView({ pkg: APP }, { timeout: 60_000 })).page()
+// Talks to the page inside the running app. Every call opens a new connection, so nothing waits for an app that was stopped.
+async function inPage(work, ...args) {
+  const pid = await until('the app', () => shell(`pidof ${APP}`), 30)
+  adb(['forward', 'tcp:9222', `localabstract:webview_devtools_remote_${pid}`])
+  const pages = await until('the page', async () => { const all = await (await fetch('http://127.0.0.1:9222/json', { signal: AbortSignal.timeout(5000) })).json(); const found = all.filter(p => p.type === 'page'); return found.length && found }, 30)
+  const socket = new WebSocket(pages[0].webSocketDebuggerUrl)
+  try {
+    return await new Promise((done, fail) => {
+      setTimeout(() => fail(new Error('The page did not answer')), 20_000).unref()
+      socket.onerror = () => fail(new Error('The page could not be reached'))
+      socket.onopen = () => socket.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: `(${work})(...${JSON.stringify(args)})`, awaitPromise: true, returnByValue: true } }))
+      socket.onmessage = e => { const { id, result, error } = JSON.parse(e.data); if (id === 1) result?.exceptionDetails || error ? fail(new Error(result?.exceptionDetails?.exception?.description ?? error.message)) : done(result.result.value) }
+    })
+  } finally { socket.close() }
+}
+const press = (selector, name) => until(`${name} to press`, () => inPage((selector, name) => {
+  const shown = [...document.querySelectorAll(selector)].filter(e => e.checkVisibility({ visibilityProperty: true }) && !e.closest('[inert], .ion-page-hidden'))
+  const found = shown.find(e => (e.getAttribute('aria-label') ?? e.textContent).trim().startsWith(name))
+  found?.click()
+  return Boolean(found)
+}, selector, name), 30)
+const count = selector => inPage(s => document.querySelectorAll(s).length, selector)
+const path = () => inPage(() => location.pathname)
 
 adb(['install', '-r', '-t', debugApk])
 console.log('Web view:', shell('dumpsys webviewupdate | grep -m1 "Current WebView"'))
 await step('first start creates the default categories', async () => {
   start()
-  const count = await until('categories', () => Number(query('SELECT COUNT(*) FROM categories')))
+  const found = await until('categories', () => Number(query('SELECT COUNT(*) FROM categories')))
   await wait(6000); picture('first-start')
-  return count
+  return found
 })
 await step('records from the first database version are updated', async () => {
   stop()
@@ -90,29 +110,27 @@ await step('the widget has its figures and can be drawn', async () => {
 })
 await step('back closes a sheet, returns to Overview, then leaves', async () => {
   stop(); start()
-  const page = await openPage()
-  await page.getByRole('button', { name: 'Add transaction' }).last().click({ timeout: 30_000 })
-  await until('the sheet', () => page.locator('ion-modal.show-modal').count())
+  await press('button', 'Add transaction')
+  await until('the sheet', () => count('ion-modal.show-modal'))
   await wait(1200); picture('add')
   back()
-  await until('the sheet to close', async () => await page.locator('ion-modal').count() === 0, 10)
-  await page.locator('ion-tab-button', { hasText: 'Bills' }).click()
-  await until('Bills', () => page.url().endsWith('/bills'), 10)
+  await until('the sheet to close', async () => await count('ion-modal') === 0, 15)
+  await press('ion-tab-button', 'Bills')
+  await until('Bills', async () => await path() === '/bills', 15)
   await wait(1000); back()
-  await until('Overview', () => page.url().endsWith('/overview'), 10)
+  await until('Overview', async () => await path() === '/overview', 15)
   await wait(1000); back()
   await until('the app to leave', () => !inFront().includes(APP), 10)
 })
 await step('a backup is saved to a chosen place', async () => {
   start()
-  const page = await openPage()
-  await page.locator('ion-tab-button', { hasText: 'More' }).click()
-  await page.getByRole('link', { name: 'Settings' }).click()
+  await press('ion-tab-button', 'More')
+  await press('a', 'Settings')
   await wait(1500); picture('settings')
-  await page.getByRole('button', { name: 'Save a backup' }).click()
+  await press('button', 'Save a backup')
   await tap(/^save$/i)
   const file = await until('the file', () => shell('find /sdcard -name "*.json" -not -path "*/Android/*" 2>/dev/null; true').split('\n').find(f => f.endsWith('.json')), 20)
-  await until('the date of the last backup', () => page.getByText(/Last backup:/).count(), 10)
+  await until('the date of the last backup', () => inPage(() => document.body.textContent.includes('Last backup:')), 15)
   const text = shell(`cat "${file}"`)
   if (!text.includes('Old lunch')) throw new Error('The saved file is not the backup')
   JSON.parse(text)
@@ -120,8 +138,7 @@ await step('a backup is saved to a chosen place', async () => {
 })
 await step('without Google Pay nothing is kept waiting', async () => {
   start()
-  const page = await openPage()
-  const said = await page.evaluate(() => window.Capacitor.Plugins.Ledgerly.pay({ query: 'pa=shop@bank&am=1.00&cu=INR', payment: '{"key":"x"}' }).then(() => 'opened', e => e.message))
+  const said = await inPage(() => window.Capacitor.Plugins.Ledgerly.pay({ query: 'pa=shop@bank&am=1.00&cu=INR', payment: '{"key":"x"}' }).then(() => 'opened', e => e.message))
   if (!said.startsWith('Google Pay did not open')) throw new Error(said)
   if (kept('shared_prefs/ledgerly.xml').includes('name="payment"')) throw new Error('The payment was kept')
 })
@@ -139,8 +156,7 @@ await step('an add link opens the form, with the app open and closed', async () 
     stop()
     if (state === 'open') { start(); await wait(6000) }
     shell(`am start -W -a android.intent.action.VIEW -d 'ledgerly://add?amount=349&note=Lunch'`)
-    const page = await openPage()
-    await until(`the form with the app ${state}`, async () => await page.locator('ion-modal [name=amountPaise]').inputValue({ timeout: 2000 }) === '349', 30)
+    await until(`the form with the app ${state}`, async () => await inPage(() => document.querySelector('ion-modal [name=amountPaise]')?.value) === '349', 30)
     if (state === 'closed') { await wait(1500); picture('link') }
   }
 })
@@ -152,12 +168,12 @@ await step('the scanner opens', async () => {
 await step('the lock asks at the start and on return, and the opening plays after it', async () => {
   stop(); shell('locksettings set-pin 1234')
   adb(['logcat', '-c'])
-  const count = text => log().split(text).length - 1
+  const said = text => log().split(text).length - 1
   const unlock = async (name, times) => {
-    await until('the question', () => count(': asking') >= times, 30)
+    await until('the question', () => said(': asking') >= times, 30)
     await wait(2500); picture(name)
     shell('input text 1234'); shell('input keyevent 66')
-    await until('the answer', () => count('answered true') >= times, 20)
+    await until('the answer', () => said('answered true') >= times, 20)
   }
   const film = spawn('adb', ['shell', 'screenrecord', '--time-limit', '25', '--size', '540x1200', '/sdcard/start-locked.mp4'])
   await wait(1500)
@@ -179,6 +195,5 @@ await step('the released app installs, starts and keeps running', async () => {
   return shell(`dumpsys package ${APP} | grep -E "versionName|versionCode"`).replace(/\s+/g, ' ')
 })
 writeFileSync(`${out}/log.txt`, log())
-await device.close()
 console.log(problems.length ? `\nFailed: ${problems.join('; ')}` : '\nEverything passed')
 process.exit(problems.length ? 1 : 0)
