@@ -2,13 +2,13 @@
 
 A personal money tracker that answers one question first: what is free to spend until payday. It comes in two forms that share the same screens and the same money rules.
 
-| | Web app | iOS app |
+| | Web app | Phone app (iPhone and Android) |
 | --- | --- | --- |
 | Folders | `client`, `server` | `mobile` |
 | Built with | React, Express, Mongoose | Ionic React, Capacitor |
 | Data | MongoDB, one account per person | SQLite file on the phone, no sign-in or server |
 
-The two do not sync. Use fictional data while developing.
+They do not sync, and two phones do not either. Move records between phones with a backup file. Use fictional data while developing.
 
 Both apps have:
 
@@ -71,9 +71,37 @@ In Xcode, choose the App target, set your team under Signing & Capabilities, cho
 
 **Before publishing:** change `com.example.ledgerly` to your own identifier in `mobile/capacitor.config.json`, in Xcode, and in `mobile/ios/App/Shared` (the shared folder name used by the widget). App Store privacy details and listing are not prepared.
 
+## Android app
+
+The Android app has the same screens, data and version number as the iPhone app. Both come from `mobile`. Preview it with `npm run dev:ios` and open `/?phone=android`.
+
+**Install it on an Android phone** (Android 8 or later)
+
+1. On the Actions tab, run "Build Android app". It also runs the app on a simulated phone.
+2. Download `Ledgerly-Android` from the run and unzip it. The file inside is unsigned, and Android refuses unsigned apps.
+3. Sign it on your computer: `node mobile/scripts/sign-apk.mjs app-release-unsigned.apk MG-Wallet.apk key.pem cert.pem`
+4. Copy the signed `.apk` to the phone, open it and allow installing from that app when Android asks.
+
+Make the key once, with OpenSSL: `openssl req -x509 -newkey rsa:3072 -nodes -days 10000 -subj "/CN=MG Wallet" -keyout key.pem -out cert.pem`. **Keep both files safe and never put them in the repository.** Android only updates an app signed with the same key. Without it, the app has to be deleted first, along with its data. An installed Android app does not expire.
+
+**What differs from the iPhone**
+
+- App lock uses the fingerprint, face or screen lock. While it is on, the app's picture in the recent apps list is hidden.
+- Files are saved to a place you choose, such as Downloads or Google Drive, instead of through the share sheet.
+- A receipt photo has two buttons, one for the camera and one for the gallery.
+- Reminders can arrive some minutes after 9 am, because Android groups them to save battery.
+- Google's automatic backup is off, so save a backup in Settings.
+- Android System WebView 111 or later is needed. The Play Store keeps it up to date.
+
+To build on a computer with Android Studio: `npm run android:sync`, then `npm run android:open`. The native code is in `mobile/android/app/src/main/java`.
+
+**For each new version,** raise the number in both `mobile/ios/App/App.xcodeproj/project.pbxproj` and `mobile/android/app/build.gradle`. A test fails if they differ. Then run both builds.
+
+## Phone app features
+
 **Add an expense after paying with Google Pay**
 
-The link `ledgerly://add` opens the Add screen with UPI selected. `amount`, `note` and `merchant` are optional, as in `ledgerly://add?amount=120&note=Lunch`. Nothing is saved until you tap Save. iOS does not let apps see Google Pay payments, so the link is opened by an automation in the Shortcuts app:
+The link `ledgerly://add` opens the Add screen with UPI selected. `amount`, `note` and `merchant` are optional, as in `ledgerly://add?amount=120&note=Lunch`. Nothing is saved until you tap Save. Neither phone lets apps see Google Pay payments. On an iPhone, the link can be opened by an automation in the Shortcuts app:
 
 1. Automation > New Automation > App. Choose Google Pay, select only "Is Closed", and choose Run Immediately.
 2. Add the action "Open URLs" with `ledgerly://add`.
@@ -82,7 +110,7 @@ In a browser preview, open `/?link=ledgerly://add`.
 
 **Scan & Pay (trial)**
 
-Scan & Pay on Overview reads a UPI QR code with the camera, takes the amount and category, and opens Google Pay at `gpay://upi/pay` with the details filled in. You approve the payment in Google Pay. Google Pay on iPhone does not report back, so the app then asks whether the payment went through and saves an expense only if you say yes. The question waits on the phone until it is answered, and the shortcut above is ignored while it waits.
+Scan & Pay on Overview reads a UPI QR code with the camera, takes the amount and category, and opens Google Pay with the details filled in. You approve the payment in Google Pay. The app cannot rely on an answer from it, so it then asks whether the payment went through and saves an expense only if you say yes. The question waits on the phone until it is answered, and the shortcut above is ignored while it waits.
 
 **Transfer with Google Pay** on Accounts moves money between your own banks the same way, and appears once you have two bank accounts. It asks for the receiving bank's UPI ID once and remembers it. A yes saves a transfer, which is not spending. Google Pay has no public link to its own self transfer screen, so this is a payment to your own UPI ID, and you choose the paying bank in Google Pay.
 
@@ -94,11 +122,11 @@ The app cannot confirm a payment, and Google Pay may refuse some codes opened th
 
 **Lock, reminders and widget**
 
-- Settings > App lock asks for Face ID, Touch ID or the iPhone passcode each time you open or return to the app. It covers the screen. It does not encrypt the data.
+- Settings > App lock asks for Face ID, a fingerprint or the phone's own passcode each time you open or return to the app. It covers the screen. It does not encrypt the data.
 - Settings > Reminders sends notifications at 9 am before a bill or card payment is due and again on the day, a weekly one on Mondays and, if you turn it on, a monthly one on the 1st. They are planned on the phone each time the app is open, up to about two months ahead.
-- The widget shows what is available until payday. It gets the figure through an App Group, or a shared keychain entry if the group is missing. Tools that install with a free Apple ID may allow neither. The widget then says that it cannot share data, and the rest of the app is unaffected.
+- The widget shows what is available until payday. On iPhone it gets the figure through an App Group, or a shared keychain entry if the group is missing. Tools that install with a free Apple ID may allow neither. The widget then says that it cannot share data, and the rest of the app is unaffected.
 
-**Receipts:** an expense can hold one photo, iOS app only. It is made smaller (1200 pixels, usually under 200 KB) and stored in the database, without the place and time a camera adds. Deleting the transaction deletes its photo.
+**Receipts:** an expense can hold one photo, phone apps only. It is made smaller (1200 pixels, usually under 200 KB) and stored in the database, without the place and time a camera adds. Deleting the transaction deletes its photo.
 
 **About the data**
 
@@ -117,15 +145,15 @@ npm run test:e2e
 npm run test:e2e:ios
 ```
 
-- `npm test` runs the server tests, which need MongoDB and use throwaway databases, and the iOS ledger tests. One finance suite runs against both MongoDB and SQLite.
+- `npm test` runs the server tests, which need MongoDB and use throwaway databases, and the phone ledger tests. One finance suite runs against both MongoDB and SQLite.
 - `npm run test:e2e` drives the web app in the installed Chrome using the `ledgerly_e2e` database. Set `E2E_PROD=1` after `npm run build` to test the production build.
-- `npm run test:e2e:ios` drives the built iOS app at phone and tablet sizes in Chrome. It does not test the native SQLite plugin, Face ID, notifications, the widget or Safari's engine. The GitHub build checks some of these on a simulated iPhone. It also measures the date boxes in Safari with `mobile/scripts/datecheck.mjs`.
+- `npm run test:e2e:ios` drives the built phone app at phone and tablet sizes in Chrome. One test uses the Android wording and Back button. None of them test the native SQLite plugin, Face ID, notifications, the widget or Safari's engine. The GitHub builds check some of these on a simulated iPhone and, with `mobile/scripts/android-check.mjs`, on a simulated Android phone. The iPhone build also measures the date boxes in Safari with `mobile/scripts/datecheck.mjs`.
 - Set `PW_CHANNEL=msedge` to use Edge.
 
 ## Renaming
 
-The app was first called Ledgerly. That word is still used where nobody sees it: the app identifier, the `ledgerly://` link, file names and the database name. Changing the identifier would make iOS treat it as a different app with no data.
+The app was first called Ledgerly. That word is still used where nobody sees it: the app identifier, the `ledgerly://` link, file names and the database name. Changing the identifier would make the phone treat it as a different app with no data.
 
-To change the visible name again, edit `client/src/config/brand.js`, the titles in `client/index.html` and `mobile/index.html`, and `appName` in `mobile/capacitor.config.json`. Change the display name in both `Info.plist` files and the few sentences in the Swift files and `mobile/src/device`. Then run `node mobile/scripts/splash.js` to redraw the icon and splash screen. The ring in `mobile/index.html` and `AppLock.swift` is drawn in code so that it can move. If you change `mark`, change it there too.
+To change the visible name again, edit `client/src/config/brand.js`, the titles in `client/index.html` and `mobile/index.html`, and `appName` in `mobile/capacitor.config.json`. Change the display name in both `Info.plist` files, `strings.xml` in `mobile/android`, `mobile/public/update.html`, and the few sentences in the Swift and Java files and `mobile/src/device`. Then run `node mobile/scripts/splash.js` to redraw the icon and splash screen. The ring in `mobile/index.html` and `AppLock.swift` is drawn in code so that it can move. If you change `mark`, change it there too.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the money rules and security design.
