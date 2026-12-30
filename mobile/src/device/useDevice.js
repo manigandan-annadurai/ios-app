@@ -4,11 +4,13 @@ import { LocalNotifications } from '@capacitor/local-notifications'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { useNavigate } from 'react-router'
-import { useApi } from '@app/lib/queries.js'
+import { useEntry } from '@app/features/transactions/EntryProvider.jsx'
+import { api } from '@app/lib/api.js'
+import { useApi, useCategories } from '@app/lib/queries.js'
 import { useSession } from '@app/lib/session.jsx'
 import { Ledgerly } from './bridge.js'
 import { isAndroid } from './phone.js'
-import { planReminders, readPreferences, widgetFigures } from './plan.js'
+import { isDining, mealId, mealPreset, mealsAdded, planReminders, readPreferences, widgetFigures } from './plan.js'
 
 const native = Capacitor.isNativePlatform()
 const KEY = ['device']
@@ -32,7 +34,7 @@ export function useSetPreferences() {
   return useMutation({
     mutationFn: async change => {
       const preferences = { ...client.getQueryData(KEY).preferences, ...change }
-      const allowed = !native || !['bills', 'weekly', 'monthly', 'backup'].some(k => change[k]) || (await LocalNotifications.requestPermissions()).display === 'granted'
+      const allowed = !native || !['bills', 'meals', 'weekly', 'monthly', 'backup'].some(k => change[k]) || (await LocalNotifications.requestPermissions()).display === 'granted'
       // The backup reminder also shows on Overview, so it works without notifications.
       if (!allowed && !change.backup) throw new Error(`Notifications are off for MG Wallet. Turn them on in ${isAndroid ? "your phone's Settings app, under Apps, MG Wallet" : 'the iPhone Settings app, under Notifications'}.`)
       await Ledgerly.setPreferences({ value: JSON.stringify(preferences) })
@@ -51,12 +53,16 @@ const line = () => { let working = Promise.resolve(); return work => { working =
 const [planned, shownOnWidget] = [line(), line()]
 // Android would otherwise open its settings to ask for exact alarms. A few minutes either way is fine for a reminder.
 const ANDROID = { isExactNotification: false, channelId: 'reminders' }
-async function schedule(reminders) {
+// Skip does not open the app: iOS only closes the reminder, and MainActivity goes straight back on Android.
+const MEAL = { id: 'meal', actions: [{ id: 'add', title: 'Add', foreground: true }, { id: 'skip', title: 'Skip' }] }
+async function schedule(reminders, done = []) {
   if (!native) return
   await LocalNotifications.cancelAll()
+  if (done.length) await LocalNotifications.removeDeliveredNotificationsById({ ids: done })
   if (!reminders.length || (await LocalNotifications.checkPermissions()).display !== 'granted') return
   if (isAndroid) await LocalNotifications.createChannel({ id: 'reminders', name: 'Reminders', importance: 3 })
-  await LocalNotifications.schedule({ notifications: reminders.map(({ id, title, body, at, path }) => ({ id, title, body, schedule: { at, allowWhileIdle: true }, extra: { path }, ...(isAndroid && ANDROID) })) })
+  await LocalNotifications.registerActionTypes({ types: [MEAL] })
+  await LocalNotifications.schedule({ notifications: reminders.map(({ id, title, body, at, path, meal, date }) => ({ id, title, body, schedule: { at, allowWhileIdle: true }, extra: { path, meal, date }, ...(meal && { actionTypeId: MEAL.id }), ...(isAndroid && ANDROID) })) })
 }
 
 // Keeps reminders and the widget in step with the records. Every saved change reloads these queries.
@@ -64,19 +70,30 @@ export function DeviceSync() {
   const { user } = useSession()
   const client = useQueryClient()
   const navigate = useNavigate()
+  const openEntry = useEntry()
   const preferences = useDevice()?.preferences
   const bills = useApi('/bills').data
+  const categories = useCategories().data
+  const spent = useApi(`/transactions?types=expense&from=${bills?.today}&to=${bills?.today}&limit=100`, { enabled: Boolean(preferences?.meals && bills) }).data
   const position = useApi('/overview').data?.position
   useEffect(() => {
-    if (!preferences || !bills) return
-    planned(() => schedule(planReminders({ preferences, obligations: bills.obligations, today: bills.today, now: new Date(), hideAmounts: user.hideAmounts, since: user.since })))
-  }, [preferences, bills, user.hideAmounts, user.since])
+    if (!preferences || !bills || (preferences.meals && !(spent && categories))) return
+    const eating = new Set(categories?.filter(isDining).map(c => c.id))
+    const dining = preferences.meals ? spent.items.filter(t => eating.has(t.categoryId)) : []
+    const done = [...mealsAdded({ preferences, dining })].map(meal => mealId(bills.today, meal))
+    planned(() => schedule(planReminders({ preferences, dining, obligations: bills.obligations, today: bills.today, now: new Date(), hideAmounts: user.hideAmounts, since: user.since }), done))
+  }, [preferences, bills, spent, categories, user.hideAmounts, user.since])
   useEffect(() => { if (position) shownOnWidget(() => Ledgerly.updateWidget(widgetFigures({ position, hideAmounts: user.hideAmounts }))) }, [position, user.hideAmounts])
   useEffect(() => {
     // The day may have changed while the app was away.
     const back = Device.addListener('appStateChange', ({ isActive }) => { if (isActive) client.invalidateQueries({ predicate: q => q.queryKey[0] !== 'session' }) })
-    const tapped = native && LocalNotifications.addListener('localNotificationActionPerformed', ({ notification }) => { const path = notification.extra?.path; if (['/bills', '/overview', '/summary', '/settings'].includes(path)) navigate(path) })
+    const tapped = native && LocalNotifications.addListener('localNotificationActionPerformed', async ({ actionId, notification }) => {
+      if (['skip', 'dismiss'].includes(actionId)) return
+      const { path, meal } = notification.extra ?? {}
+      if (meal) return openEntry({ preset: mealPreset(notification.extra, await client.fetchQuery({ queryKey: ['categories'], queryFn: () => api.get('/categories') })), keepOpen: true })
+      if (['/bills', '/overview', '/summary', '/settings'].includes(path)) navigate(path)
+    })
     return () => { for (const l of [back, tapped]) if (l) l.then(x => x.remove()) }
-  }, [client, navigate])
+  }, [client, navigate, openEntry])
   return null
 }

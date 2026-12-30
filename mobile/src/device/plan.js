@@ -3,13 +3,37 @@ import { addDays, addMonths, monthOf, monthStart } from '@domain/dates.js'
 import { formatDay, formatMonth, daysBetween } from '@app/lib/dates.js'
 import { formatMoney } from '@app/lib/money.js'
 
-export const DEFAULTS = { bills: false, daysBefore: 1, weekly: false, monthly: false, backup: true }
+export const DEFAULTS = { bills: false, daysBefore: 1, meals: false, mealsOff: [], breakfast: '09:30', lunch: '14:00', dinner: '21:00', weekly: false, monthly: false, backup: true }
 export const readPreferences = text => { try { return { ...DEFAULTS, ...JSON.parse(text) } } catch { return DEFAULTS } }
 
 const HOUR = 9
 const LIMIT = 60 // iOS keeps 64 waiting notifications and silently drops the rest
-const at = date => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d, HOUR) }
+const at = (date, minutes = HOUR * 60) => { const [y, m, d] = date.split('-').map(Number); return new Date(y, m - 1, d, 0, minutes) }
 const when = days => days === 0 ? 'today' : days === 1 ? 'tomorrow' : `in ${days} days`
+
+export const MEALS = ['breakfast', 'lunch', 'dinner']
+const MEAL_DAYS = 7 // planned again whenever the app is open, so they stop a week after it was last used
+const minutes = time => { const [h, m] = time.split(':').map(Number); return h * 60 + m }
+export const isDining = category => category.kind === 'expense' && category.icon === 'utensils' // the name can be changed
+export const mealId = (date, meal) => 1000 + Number(date.slice(5).replace('-', '')) * 10 + MEALS.indexOf(meal)
+// Which meals a dining expense was for. A meal in its note or merchant decides, otherwise the reminder nearest to when it was added. Before 4 am it is nobody's breakfast.
+export function mealsOf({ note, merchant, createdAt }, preferences) {
+  const named = MEALS.filter(meal => new RegExp(`\\b${meal}\\b`, 'i').test(`${note} ${merchant}`))
+  if (named.length) return named
+  const added = new Date(createdAt), time = added.getHours() * 60 + added.getMinutes()
+  if (time < 240) return []
+  return [MEALS.reduce((best, meal) => Math.abs(minutes(preferences[meal]) - time) < Math.abs(minutes(preferences[best]) - time) ? meal : best)]
+}
+export const mealsAdded = ({ preferences, dining }) => new Set(dining.flatMap(t => mealsOf(t, preferences)))
+function planMeals({ preferences, dining, today }) {
+  if (!preferences.meals) return []
+  const added = mealsAdded({ preferences, dining })
+  return Array.from({ length: MEAL_DAYS }, (_, i) => addDays(today, i)).flatMap(date => MEALS.filter(meal => !preferences.mealsOff.includes(meal) && !(date === today && added.has(meal))).map(meal => ({
+    id: mealId(date, meal), at: at(date, minutes(preferences[meal])), path: '/overview', meal, date, title: `Add your ${meal} payment?`, body: `Nothing is added for ${meal} yet. Skip it if you did not pay for one.`
+  })))
+}
+// What the Add screen starts with after a meal reminder.
+export const mealPreset = ({ meal, date }, categories) => ({ type: 'expense', categoryId: categories.find(c => isDining(c) && !c.archived)?.id ?? '', note: meal[0].toUpperCase() + meal.slice(1), date })
 
 // 30 days after the last backup, or after setup if there has never been one. "Later" moves it. since is the day setup was finished.
 export function backupDue({ preferences, since }) {
@@ -18,8 +42,9 @@ export function backupDue({ preferences, since }) {
   const due = addDays(start, 30)
   return preferences.backupLater > due ? preferences.backupLater : due
 }
-export function planReminders({ preferences, obligations, today, now, hideAmounts, since }) {
+export function planReminders({ preferences, obligations, today, now, hideAmounts, since, dining = [] }) {
   const list = []
+  const meals = planMeals({ preferences, dining, today }).filter(r => r.at > now)
   if (preferences.bills) {
     for (const o of obligations) {
       const name = o.kind === 'statement' ? `${o.name} payment` : o.name
@@ -43,7 +68,8 @@ export function planReminders({ preferences, obligations, today, now, hideAmount
   const backup = backupDue({ preferences, since })
   // Planned again each time the app is open, so a late one only appears if the app stays closed.
   if (backup) list.push({ date: backup > today ? backup : addDays(today, 1), path: '/settings', title: 'Time to save a backup', body: 'Keep a copy of your records, so you can bring them back if you lose this phone.' })
-  return list.map(({ date, ...r }) => ({ ...r, at: at(date) })).filter(r => r.at > now).sort((a, b) => a.at - b.at).slice(0, LIMIT).map((r, i) => ({ id: i + 1, ...r }))
+  const others = list.map(({ date, ...r }) => ({ ...r, at: at(date) })).filter(r => r.at > now).sort((a, b) => a.at - b.at).slice(0, LIMIT - meals.length).map((r, i) => ({ id: i + 1, ...r }))
+  return [...others, ...meals]
 }
 
 export function widgetFigures({ position, hideAmounts }) {

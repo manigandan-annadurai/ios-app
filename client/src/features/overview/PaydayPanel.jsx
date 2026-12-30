@@ -1,10 +1,14 @@
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useId, useState } from 'react'
 import { Link } from 'react-router'
 import { Money } from '../../components/Money.jsx'
 import { daysBetween, formatDay } from '../../lib/dates.js'
 import { useRolling } from '../../lib/motion.js'
+import { toInput } from '../../lib/money.js'
 import { useMoney } from '../../lib/session.jsx'
+import { GoalForm } from '../goals/GoalsPage.jsx'
+import { useEntry } from '../transactions/EntryProvider.jsx'
+import { AffordSheet } from './AffordSheet.jsx'
 
 function Line({ label, paise, sign, strong, note }) {
   return (
@@ -31,15 +35,14 @@ function Allocation({ p }) {
 function Today({ p }) {
   const { daily: d, availablePaise } = p
   const over = d.leftPaise < 0
-  const box = 'mt-5 rounded-card border border-white/12 bg-[#0a2b25]/40 px-4 py-3.5'
   if (availablePaise < 0 || (d.dayPaise === 0 && d.spentPaise === 0)) return (
-    <div className={box} data-testid="today">
+    <div data-testid="today">
       <p className="font-semibold">Nothing is safe to spend yet</p>
       <p className="mt-0.5 text-sm text-[#d5e4dc]">{availablePaise < 0 ? <><Money paise={-availablePaise} /> more is needed for {p.reservedPaise > 0 ? 'bills and goals' : 'bills due'} before payday.</> : 'What you have is set aside until payday.'}</p>
     </div>
   )
   return (
-    <div className={box} data-testid="today">
+    <div data-testid="today">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3"><p className="font-semibold">Safe to spend today</p><p className="text-sm text-[#d5e4dc]"><Money paise={d.dayPaise} /> a day</p></div>
       <p className={`mt-1 text-2xl leading-tight font-bold ${over ? 'text-[#ffb39f]' : 'text-mint'}`}><Money paise={Math.abs(d.leftPaise)} /> {over ? 'over today' : 'left'}</p>
       <div className="mt-3 h-2 overflow-hidden rounded-full bg-white/15" aria-hidden="true"><div className={`grow h-full rounded-full transition-[width] duration-500 ${over ? 'bg-[#ffb39f]' : 'bg-mint'}`} style={{ width: `${over ? 100 : d.dayPaise ? d.spentPaise / d.dayPaise * 100 : 0}%` }} /></div>
@@ -49,12 +52,16 @@ function Today({ p }) {
 }
 export function PaydayPanel({ position: p, live }) {
   const [open, setOpen] = useState(false)
+  const [sheet, setSheet] = useState(null)
+  const openEntry = useEntry()
+  const close = () => setSheet(null)
   const id = useId()
   const ready = p.status === 'ready'
   const headline = useRolling(ready ? p.availablePaise : p.liquidPaise)
   const short = ready && p.availablePaise < 0
   const days = ready ? daysBetween(p.today, p.payday) : 0
   return (
+    <>
     <section aria-labelledby={`${id}-title`} className="on-panel self-start rounded-card bg-linear-135 from-panel to-[#17695a] p-5 text-[#F6F7F3] md:p-7">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={`${id}-title`} className="font-semibold">{!ready ? 'Cash balance' : short ? 'Short before payday' : 'Available until payday'}</h2>
@@ -63,7 +70,10 @@ export function PaydayPanel({ position: p, live }) {
       <p className="mt-3 text-[36px] leading-none font-bold tracking-tight text-mint md:text-[40px]" data-testid="available"><Money paise={headline} /></p>
       <p className="mt-3 text-[#d5e4dc]">{ready ? `Next payday is ${formatDay(p.payday)}, ${days === 1 ? 'tomorrow' : `in ${days} days`}.` : <>Set your payday to see what is free after bills. <Link to="/settings" className="font-semibold text-mint underline underline-offset-4">Set payday</Link></>}</p>
       {ready && <>
-        <Today p={p} />
+        <div className="mt-5 rounded-card border border-white/12 bg-[#0a2b25]/40 px-4 pt-3.5">
+          <Today p={p} />
+          <button type="button" onClick={() => setSheet({ asking: true })} className="-mx-4 mt-3.5 flex h-12 w-[calc(100%+32px)] items-center justify-between rounded-b-card border-t border-white/12 px-4 font-semibold text-mint">Can I afford this?<ChevronRight className="size-[18px]" aria-hidden="true" /></button>
+        </div>
         <Allocation p={p} />
         <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} className="mt-5 -ml-2 flex min-h-11 items-center gap-2 rounded-card px-2 font-semibold text-mint">
           How this is worked out<ChevronDown className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
@@ -85,5 +95,8 @@ export function PaydayPanel({ position: p, live }) {
         </div>
       </>}
     </section>
+    {sheet?.asking && <AffordSheet position={p} onClose={close} onBuy={paise => { close(); openEntry({ preset: { type: 'expense', amountPaise: toInput(paise) } }) }} onSave={targetPaise => setSheet({ targetPaise })} />}
+    {sheet?.targetPaise && <GoalForm targetPaise={sheet.targetPaise} onClose={close} />}
+    </>
   )
 }

@@ -4,10 +4,12 @@ import android.content.Intent;
 import android.content.pm.ApplicationInfo;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.SystemClock;
 import android.util.Log;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import androidx.activity.EdgeToEdge;
+import androidx.core.app.NotificationManagerCompat;
 import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.WindowCompat;
 import com.getcapacitor.BridgeActivity;
@@ -16,12 +18,15 @@ import java.io.File;
 public class MainActivity extends BridgeActivity {
     private LaunchPicture picture;
     private AppLock lock;
+    private long startedAt; // 0 while the app is not on screen
+    private boolean goBack;
 
     @Override
     protected void onCreate(Bundle state) {
         SplashScreen.installSplashScreen(this);
         registerPlugin(LedgerlyPlugin.class);
         super.onCreate(state);
+        if (skipped(getIntent())) { finishAndRemoveTask(); return; }
         EdgeToEdge.enable(this);
         if (bridge == null) return; // no web view on this phone, Capacitor says so on screen
         // The page is blank until it loads. This picture stays on top so nothing blinks.
@@ -44,6 +49,26 @@ public class MainActivity extends BridgeActivity {
         place.addView(FiguresWidget.draw(this).apply(getApplicationContext(), place), new FrameLayout.LayoutParams(picture.dp(320), picture.dp(130), Gravity.CENTER));
         cover().addView(place);
         Log.i("ledgerly:widget", "drawn");
+    }
+
+    /** The Skip button of a meal reminder. Buttons always open the app, so this closes the reminder and the app steps back. */
+    private boolean skipped(Intent intent) {
+        if (intent == null || !"skip".equals(intent.getStringExtra("LocalNotificationUserAction"))) return false;
+        NotificationManagerCompat.from(this).cancel(intent.getIntExtra("LocalNotificationId", 0));
+        return true;
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        if (!skipped(intent)) { super.onNewIntent(intent); return; }
+        // Someone who is using the app stays in it.
+        goBack = startedAt == 0 || SystemClock.elapsedRealtime() - startedAt < 1000;
+    }
+
+    @Override
+    public void onStart() {
+        super.onStart();
+        startedAt = SystemClock.elapsedRealtime();
     }
 
     AppLock lock() { return lock; }
@@ -82,12 +107,14 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onPostResume() {
         super.onPostResume();
+        if (goBack) { goBack = false; moveTaskToBack(true); return; }
         if (lock != null) lock.cameBack();
     }
 
     @Override
     public void onStop() {
         super.onStop();
+        startedAt = 0;
         if (lock != null) lock.left();
     }
 }

@@ -31,6 +31,8 @@ body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color
 input, textarea { -webkit-user-select: text; user-select: text; }
 /* Below 16px iOS zooms the page when a field gets focus. */
 .control { font-size: 16px; }
+input[type='time'].control { display: block; appearance: none; text-align: center; }
+input[type='time'].control:disabled { opacity: 0.5; }
 /* Inner pages have the native back button and swipe instead. */
 [data-web-back] { display: none; }
 

@@ -23,6 +23,7 @@
 /* Money in, money out, and money moved between your own accounts. A sign, arrow or word always says the same. */
 [data-tone='in'] { --tone: var(--in); --tone-soft: var(--in-soft); }
 [data-tone='out'] { --tone: var(--out); --tone-soft: var(--out-soft); }
+[data-tone='plain'] { --tone: var(--ink); --tone-soft: var(--canvas); }
 [data-tone='move'] { --tone: var(--move); --tone-soft: var(--move-soft); }
 
 @theme inline {

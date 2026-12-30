@@ -106,6 +106,31 @@ await step('a reminder waits without asking for exact alarms', async () => {
   if (!inFront().includes(APP)) throw new Error('Another screen opened over the app')
   return found
 })
+await step('a meal reminder can be skipped without opening the app, and added', async () => {
+  await inPage(() => window.Capacitor.Plugins.Ledgerly.setPreferences({ value: '{"meals":true}' }))
+  stop(); start(); await wait(8000)
+  await until('the planned meals', () => inPage(async () => (await window.Capacitor.Plugins.LocalNotifications.getPending()).notifications.filter(n => n.extra?.meal).length > 17))
+  const remind = () => inPage(() => window.Capacitor.Plugins.LocalNotifications.schedule({ notifications: [{ id: 7, title: 'Add your lunch payment?', body: 'Test', channelId: 'reminders', actionTypeId: 'meal', extra: { path: '/overview', meal: 'lunch', date: '2026-12-01' } }] }))
+  const shown = () => shell('dumpsys notification --noredact').includes('Add your lunch payment?')
+  const answer = async button => { shell('cmd statusbar expand-notifications'); await wait(2500); if (button.test('Skip')) picture('meal'); await tap(button); await wait(3500); shell('cmd statusbar collapse'); await wait(1000) }
+  await remind(); shell('input keyevent KEYCODE_HOME'); await wait(1500)
+  await answer(/^skip$/i)
+  if (inFront().includes(APP)) throw new Error('Skip opened the app')
+  // Closed, as after a restart of the phone.
+  stop(); shell(`am start -n ${APP}/.MainActivity --es LocalNotificationUserAction skip --ei LocalNotificationId 7`); await wait(4000)
+  if (inFront().includes(APP)) throw new Error('Skip opened the closed app')
+  start(); await wait(8000); await remind()
+  await answer(/^skip$/i)
+  if (!inFront().includes(APP)) throw new Error('Skip closed the app while it was in use')
+  if (await count('ion-modal')) throw new Error('Skip opened the form')
+  if (shown()) throw new Error('Skip left the reminder')
+  await remind(); shell('input keyevent KEYCODE_HOME'); await wait(1500)
+  await answer(/^add$/i)
+  await until('the form', async () => await inPage(() => document.querySelector('ion-modal [name=note]')?.value) === 'Lunch', 30)
+  picture('meal-add')
+  await inPage(() => window.Capacitor.Plugins.Ledgerly.setPreferences({ value: '{}' }))
+  stop(); start(); await wait(6000)
+})
 await step('the widget has its figures and can be drawn', async () => {
   const figures = await until('figures', () => /name="widget">([^<]+)/.exec(kept('shared_prefs/ledgerly.xml'))?.[1])
   stop(); start('--ez showWidget true'); await wait(5000); picture('widget')

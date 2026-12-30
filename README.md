@@ -105,6 +105,10 @@ To build on a computer with Android Studio: `npm run android:sync`, then `npm ru
 
 Each page has its own top bar with its icon, name, one line from your records (such as "3 overdue") and its main button. It stays in place while the page scrolls. The bar is in `mobile/src/overrides/components/Page.jsx`, the icons are in `mobile/src/icons.js`, and each page passes its own `line`.
 
+**Can I afford this?**
+
+The row under "Safe to spend today" on Overview takes a price and says whether it fits before payday without touching bills or goals, and what the daily amount becomes. It saves nothing by itself: a price that fits can be added as an expense, one that does not can become a goal. It counts on paying now from cash or savings. The rule is in `client/src/lib/afford.js`.
+
 **The first start**
 
 Three welcome screens come before setup, and are shown until a name is saved. They return only after "Erase all data". The drawings are in `mobile/src/welcome/scenes.jsx` and their movements in `welcome.css`; their amounts are made up. With reduced motion they are still.
@@ -134,6 +138,7 @@ The app cannot confirm a payment, and Google Pay may refuse some codes opened th
 
 - Settings > App lock asks for Face ID, a fingerprint or the phone's own passcode each time you open or return to the app. It covers the screen. It does not encrypt the data.
 - Settings > Reminders sends notifications at 9 am before a bill or card payment is due and again on the day, a weekly one on Mondays and, if you turn it on, a monthly one on the 1st. They are planned on the phone each time the app is open, up to about two months ahead.
+- Meal payments, off until you turn it on, asks at breakfast, lunch and dinner time if no dining expense was added for that meal, with Add and Skip buttons. Each meal has its own time and switch. An expense counts for the meal named in its note or merchant, or else for the nearest meal time. A week is planned ahead, so the reminders stop if the app is not opened for a week.
 - The widget shows what is available until payday. On iPhone it gets the figure through an App Group, or a shared keychain entry if the group is missing. Tools that install with a free Apple ID may allow neither. The widget then says that it cannot share data, and the rest of the app is unaffected.
 
 **Receipts:** an expense can hold one photo, phone apps only. It is made smaller (1200 pixels, usually under 200 KB) and stored in the database, without the place and time a camera adds. Deleting the transaction deletes its photo.

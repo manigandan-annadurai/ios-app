@@ -9,6 +9,7 @@ import { api, eraseDevice } from '@app/lib/api.js'
 import { useSession } from '@app/lib/session.jsx'
 import { BackupSection } from '../../../device/Backup.jsx'
 import { isAndroid, phone } from '../../../device/phone.js'
+import { MEALS } from '../../../device/plan.js'
 import { resetDevice, useDevice, useSavedDevice, useSetLock, useSetPreferences } from '../../../device/useDevice.js'
 
 // Moves at once, then settles on what was really saved. read picks this switch's value out of the device settings.
@@ -34,14 +35,32 @@ function Lock({ device }) {
     </Section>
   )
 }
+function Meals({ preferences, change }) {
+  const [off, setOff] = useState(preferences.mealsOff)
+  const turn = (meal, on) => { const next = on ? off.filter(m => m !== meal) : [...off, meal]; setOff(next); change({ mealsOff: next }) }
+  return (
+    <ul aria-label="Meals" className="divide-y py-2">{MEALS.map(meal => {
+      const on = !off.includes(meal)
+      const name = meal[0].toUpperCase() + meal.slice(1)
+      return (
+        <li key={meal} className="flex items-center gap-4 py-2 pl-4">
+          <label className="flex min-h-11 flex-1 cursor-pointer items-center gap-3"><input type="checkbox" className="size-5 shrink-0 accent-brand" checked={on} onChange={e => turn(meal, e.target.checked)} />{name}</label>
+          <input type="time" required aria-label={`${name} time`} className="control w-32!" disabled={!on} defaultValue={preferences[meal]} onChange={e => e.target.value && change({ [meal]: e.target.value })} />
+        </li>
+      )
+    })}</ul>
+  )
+}
 function Reminders({ device }) {
   const save = useSetPreferences()
-  const { bills, daysBefore } = device.preferences
+  const { bills, daysBefore, meals } = device.preferences
   return (
     <Section title="Reminders">
       <div className="divide-y">
         <Switch label="Bills and card payments" note="At 9 am before each due date, and again on the day if it is still unpaid." read={d => d.preferences.bills} disabled={save.isPending} save={(v, done) => save.mutate({ bills: v }, done)} />
         {bills && <div className="grid items-center gap-3 py-5 sm:grid-cols-2"><p className="font-semibold">Remind me</p><Segmented legend="Remind me" name="days-before" value={String(daysBefore)} onChange={v => save.mutate({ daysBefore: Number(v) })} options={[['1', '1 day before'], ['2', '2 days'], ['3', '3 days']].map(([value, label]) => ({ value, label }))} /></div>}
+        <Switch label="Meal payments" note="Asks at the times you choose if you have not added that meal. You can add it or skip it." read={d => d.preferences.meals} disabled={save.isPending} save={(v, done) => save.mutate({ meals: v }, done)} />
+        {meals && <Meals preferences={device.preferences} change={save.mutate} />}
         <Switch label="Weekly summary" note="Monday at 9 am. Your week is on the Overview page." read={d => d.preferences.weekly} disabled={save.isPending} save={(v, done) => save.mutate({ weekly: v }, done)} />
         <Switch label="Monthly summary" note="On the 1st at 9 am, for the month that just ended." read={d => d.preferences.monthly} disabled={save.isPending} save={(v, done) => save.mutate({ monthly: v }, done)} />
         <Switch label="Backup reminder" note="When you have not saved a backup for 30 days. It also shows on Overview." read={d => d.preferences.backup} disabled={save.isPending} save={(v, done) => save.mutate({ backup: v }, done)} />

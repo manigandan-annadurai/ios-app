@@ -18,11 +18,11 @@ import { SLOTS } from '../../lib/tones.js'
 import { GoalRing } from './GoalRing.jsx'
 
 const goalSchema = z.object({ name: z.string().trim().min(1, 'Enter a name.').max(60), targetPaise: rupees(), targetDate: z.string().transform(v => v || null), note: z.string().max(300) })
-function GoalForm({ goal, onClose }) {
+export function GoalForm({ goal, targetPaise, onClose }) {
   const toast = useToast()
   const [confirming, setConfirming] = useState(false)
   const form = useApiForm({
-    schema: goalSchema, defaultValues: { name: goal?.name ?? '', targetPaise: toInput(goal?.targetPaise), targetDate: goal?.targetDate ?? '', note: goal?.note ?? '' },
+    schema: goalSchema, defaultValues: { name: goal?.name ?? '', targetPaise: toInput(goal?.targetPaise ?? targetPaise), targetDate: goal?.targetDate ?? '', note: goal?.note ?? '' },
     save: (input, key) => goal ? api.put(`/goals/${goal.id}`, input) : api.post('/goals', input, key), onDone: () => { toast(goal ? 'Goal updated' : 'Goal added'); onClose() }
   })
   const remove = useSave({ save: () => api.delete(`/goals/${goal.id}`), onDone: () => { toast('Goal deleted'); onClose() } })
