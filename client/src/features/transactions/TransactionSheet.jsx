@@ -36,16 +36,33 @@ const schema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('transfer'), ...move, toAccountId: need('Choose a destination account.') }), z.object({ type: z.literal('repayment'), ...move, toAccountId: need('Choose the card to repay.') })
 ])
 
+// Loading usually takes a moment, so its sheet waits before it opens. Once open it finishes sliding up before the form
+// takes its place: replacing a sheet that is still opening makes Ionic fail.
+function useCalmLoading(ready) {
+  const [step, setStep] = useState(ready ? 'form' : 'wait')
+  const opened = useRef(0)
+  useEffect(() => {
+    if (step === 'form') return
+    if (step === 'wait' && ready) return setStep('form')
+    if (step === 'loading' && !ready) return
+    const timer = step === 'wait' ? setTimeout(() => { opened.current = Date.now(); setStep('loading') }, 400) : setTimeout(() => setStep('form'), Math.max(0, opened.current + 800 - Date.now()))
+    return () => clearTimeout(timer)
+  }, [ready, step])
+  return step
+}
 export function TransactionSheet(props) {
   const accounts = useAccounts()
   const categories = useCategories()
   const defaults = useApi('/transactions/defaults')
   const failed = [accounts, categories, defaults].find(q => q.isError && !q.data)
   const ready = accounts.data && categories.data && defaults.data
-  if (!ready || !accounts.data.some(a => !a.archived)) {
+  const usable = Boolean(ready && accounts.data.some(a => !a.archived))
+  const step = useCalmLoading(usable)
+  if (step === 'wait') return null
+  if (step === 'loading') {
     return (
       <Sheet title={props.transaction ? 'Edit transaction' : 'Add transaction'} onClose={props.onClose}>
-        {ready ? <p>Add an account first. Every transaction belongs to one.</p> : <Loaded query={failed ?? { data: undefined }}>{() => null}</Loaded>}
+        {ready && !usable ? <p>Add an account first. Every transaction belongs to one.</p> : <Loaded query={failed ?? { data: undefined }}>{() => null}</Loaded>}
       </Sheet>
     )
   }
