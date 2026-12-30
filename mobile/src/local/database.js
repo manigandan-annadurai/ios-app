@@ -2,7 +2,7 @@ import { AppError } from '@server/http/errors.js'
 import { DEFAULT_CATEGORIES, categoryKey } from '@domain/categories.js'
 import { MIGRATIONS } from './schema.js'
 
-const BOOLEANS = ['archived', 'adjusted', 'skipped', 'hideAmounts', 'hasReceipt']
+const BOOLEANS = ['archived', 'adjusted', 'skipped', 'hideAmounts', 'largeAmounts', 'hasReceipt']
 const INTERNAL = ['idempotencyKey', 'nameKey']
 const clean = row => {
   for (const key of BOOLEANS) if (key in row) row[key] = Boolean(row[key])

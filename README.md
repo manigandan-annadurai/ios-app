@@ -105,6 +105,20 @@ To build on a computer with Android Studio: `npm run android:sync`, then `npm ru
 
 Each page has its own top bar with its icon, name, one line from your records (such as "3 overdue") and its main button. It stays in place while the page scrolls. The bar is in `mobile/src/overrides/components/Page.jsx`, the icons are in `mobile/src/icons.js`, and each page passes its own `line`.
 
+**Calendar**
+
+- Transactions can be shown as a list or as a month. Each day carries what you spent, net of refunds and of other people's shares, so the month adds up to the same figure as Overview. A stronger shade means more spent, and an arrow marks money in.
+- Choosing a day lists its transactions, or offers to add one for that date. Export then saves the month on screen.
+
+**Bills until payday**
+
+- Bills & debt starts with a line from today to payday. It begins with the cash you hold after goals, takes off each unpaid bill in order, late ones first, and ends with the figure on Overview. A bill charged to a card is shown but counted through that card's statement.
+
+**Goal pictures and larger amounts**
+
+- A goal has one of 15 pictures and 5 colours, chosen when it is added or edited. Goals from before version 1.18 show the target and keep their colour.
+- Settings, Display, Larger amounts makes rupee figures 20% bigger. It is off until you turn it on.
+
 **Can I afford this?**
 
 The row under "Safe to spend today" on Overview takes a price and says whether it fits before payday without touching bills or goals, and what the daily amount becomes. It saves nothing by itself: a price that fits can be added as an expense, one that does not can become a goal. It counts on paying now from cash or savings. The rule is in `client/src/lib/afford.js`.

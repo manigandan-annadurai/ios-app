@@ -1,16 +1,18 @@
 import { keepPreviousData } from '@tanstack/react-query'
-import { ChevronLeft, ChevronRight, ReceiptText, Search, SearchX, SlidersHorizontal, X } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, List, ReceiptText, Search, SearchX, SlidersHorizontal, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { Button, IconButton } from '../../components/Button.jsx'
 import { ExportButton } from '../../components/ExportButton.jsx'
-import { Page } from '../../components/Page.jsx'
+import { Segmented } from '../../components/Field.jsx'
+import { Page, useMonth } from '../../components/Page.jsx'
 import { Sheet } from '../../components/Sheet.jsx'
 import { Empty, Loaded, LoadingRows } from '../../components/Status.jsx'
 import { toQuery } from '../../lib/api.js'
-import { formatFullDate, monthOf, monthRange, shiftMonth } from '../../lib/dates.js'
+import { formatFullDate, formatMonth, monthOf, monthRange, shiftMonth } from '../../lib/dates.js'
 import { useApi, useNames } from '../../lib/queries.js'
 import { useToday } from '../../lib/session.jsx'
+import { CalendarView } from './CalendarView.jsx'
 import { useEntry } from './EntryProvider.jsx'
 import { accountOptions, METHODS, options, TYPES } from './labels.js'
 import { Totals, TransactionList } from './TransactionList.jsx'
@@ -43,6 +45,8 @@ function Filters({ filters, set, names }) {
   )
 }
 
+const VIEWS = [['list', List, 'List'], ['calendar', CalendarDays, 'Calendar']].map(([value, Icon, text]) => ({ value, label: <span className="flex items-center gap-2"><Icon className="size-[17px]" aria-hidden="true" />{text}</span> }))
+
 export function TransactionsPage() {
   const [params, setParams] = useSearchParams()
   const names = useNames()
@@ -50,6 +54,9 @@ export function TransactionsPage() {
   const filters = Object.fromEntries(KEYS.map(k => [k, params.get(k)]).filter(([, v]) => v))
   const page = Math.max(1, Number.parseInt(params.get('page'), 10) || 1)
   const [open, setOpen] = useState(false)
+  const month = useMonth()
+  const calendar = params.get('view') === 'calendar'
+  const show = view => setParams(old => { const p = new URLSearchParams(old); view === 'calendar' ? p.set('view', view) : ['view', 'month', 'day'].forEach(k => p.delete(k)); return p }, { replace: true })
   const [text, setText] = useState(filters.q ?? '')
   const set = change => setParams(old => {
     const next = new URLSearchParams(old)
@@ -79,7 +86,9 @@ export function TransactionsPage() {
   const goTo = (e, next) => { setParams(old => { const p = new URLSearchParams(old); p.set('page', next); return p }); e.currentTarget.closest('main').scrollIntoView() }
 
   return (
-    <Page title="Transactions" line={query.data && `${query.data.count} ${Object.keys(filters).length ? 'found' : 'recorded'}`} titleAction={<ExportButton size="sm" filters={filters} disabled={!query.data?.count} />}>
+    <Page title="Transactions" line={calendar ? formatMonth(month.month) : query.data && `${query.data.count} ${Object.keys(filters).length ? 'found' : 'recorded'}`} titleAction={<ExportButton size="sm" filters={calendar ? monthRange(month.month) : filters} disabled={!calendar && !query.data?.count} />}>
+      <div className="mb-4 max-w-md"><Segmented legend="Show transactions as" name="transactions-view" value={calendar ? 'calendar' : 'list'} onChange={show} options={VIEWS} /></div>
+      {calendar ? <CalendarView month={month} /> : <>
       <div className="flex flex-wrap items-center gap-3">
         <div className="relative min-w-0 flex-1 basis-56 md:max-w-md">
           <Search className="pointer-events-none absolute top-3 left-3.5 size-5 text-muted" aria-hidden="true" />
@@ -115,6 +124,7 @@ export function TransactionsPage() {
           </div>
         )}</Loaded>
       </div>
+      </>}
       {open && (
         <Sheet title="Filters" onClose={() => setOpen(false)} footer={<><Button look="secondary" onClick={clear}>Clear all</Button><Button className="flex-1" onClick={() => setOpen(false)}>Show {query.data?.count ?? ''} results</Button></>}>
           <Filters filters={filters} set={set} names={names} />

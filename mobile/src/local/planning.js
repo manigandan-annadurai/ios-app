@@ -5,7 +5,7 @@ import { comparisonPeriod, compareCategories, cumulative } from '@domain/period.
 import { schedule } from '@domain/recurrence.js'
 import { describeMonth } from '@domain/summary.js'
 import { describeBudgets, describeGoal, describeObligations, describePosition, describeSchedule, heldIn, isIncoming } from '@domain/views.js'
-import { describeDays, describeWeek, weekPeriods } from '@domain/week.js'
+import { describeCalendar, describeDays, describeWeek, weekPeriods } from '@domain/week.js'
 import { conflict, invalid, notFound } from '@server/http/errors.js'
 import { createOnce, createTransaction, currentStatements, HAS_RECEIPT, listAccounts, loadOwed, profile, today } from './ledger.js'
 import { newId } from './database.js'
@@ -173,6 +173,12 @@ export async function loadOverview(db, requested) {
     budgetAlerts: (await listBudgets(db, month)).items.filter(b => b.status !== 'ok'), hasTransactions: Boolean(await db.get('SELECT id FROM transactions LIMIT 1')),
     week: await weeklySummary(db), owedPaise: (await loadOwed(db)).totalPaise
   }
+}
+export async function loadCalendar(db, requested) {
+  const month = await pastOrCurrentMonth(db, requested)
+  const range = [monthStart(month), monthEnd(month)]
+  const came = await db.all("SELECT localDate, SUM(amountPaise) AS total FROM transactions WHERE type IN ('income', 'payback') AND localDate BETWEEN ? AND ? GROUP BY localDate", ...range)
+  return describeCalendar({ month, spent: await byDay(db, ...range), came: new Map(came.map(r => [r.localDate, r.total])) })
 }
 export async function loadReport(db, { month: requested, months }) {
   const month = await pastOrCurrentMonth(db, requested)

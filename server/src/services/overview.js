@@ -3,7 +3,7 @@ import { describeMonth } from '../domain/summary.js'
 import { describePosition } from '../domain/views.js'
 import { invalid } from '../http/errors.js'
 import { Transaction } from '../models/index.js'
-import { compareSpending, cumulativeSeries, monthlyTotals, OWN, weeklySummary } from './analytics.js'
+import { calendarMonth, compareSpending, cumulativeSeries, monthlyTotals, OWN, weeklySummary } from './analytics.js'
 import { accountsWithBalances } from './balances.js'
 import { listBudgets } from './budgets.js'
 import { loadObligations } from './commitments.js'
@@ -37,6 +37,7 @@ export async function loadOverview(user, requested) {
     budgetAlerts: budgets.items.filter(b => b.status !== 'ok'), hasTransactions: Boolean(hasTransactions), week, owedPaise: owed.totalPaise
   }
 }
+export const loadCalendar = async (user, requested) => calendarMonth(user._id, pastOrCurrentMonth(user, requested))
 export async function loadReport(user, { month: requested, months }) {
   const month = pastOrCurrentMonth(user, requested)
   const [comparison, trend] = await Promise.all([compareSpending(user._id, month, todayFor(user)), monthlyTotals(user._id, month, months)])

@@ -11,6 +11,7 @@ import { groupLate, owed } from '../../lib/overdue.js'
 import { useApi, useNames } from '../../lib/queries.js'
 import { categoryColour } from '../../lib/tones.js'
 import { useEntry } from '../transactions/EntryProvider.jsx'
+import { BillsTimeline } from './BillsTimeline.jsx'
 import { CommitmentForm, CommitmentSheet, EVERY, KINDS } from './CommitmentSheets.jsx'
 import { AdjustSheet, PaySheet } from './PaySheet.jsx'
 
@@ -43,8 +44,9 @@ export function BillsPage() {
 
         const icon = (o, statement) => <Glyph name={names.category(o.categoryId)?.icon} type={statement ? 'repayment' : undefined} colour={statement ? 'var(--move)' : categoryColour(o.categoryId, names.categories)} className="size-10" />
         const amounts = (o, statement) => <div className="text-right"><Money paise={o.remainingPaise} className="font-semibold" />{o.paidPaise > 0 && <p className="text-sm text-muted"><Money paise={o.paidPaise} /> paid of <Money paise={o.amountPaise} /></p>}{statement && o.minimumRemainingPaise > 0 && <p className="text-sm text-muted">Minimum <Money paise={o.minimumRemainingPaise} /></p>}</div>
+        const repay = o => openEntry({ preset: { type: 'repayment', toAccountId: o.accountId, accountId: liquid[0].id, amountPaise: toInput(o.remainingPaise) } })
         const actions = (o, statement, look) => statement
-          ? <Button look="secondary" {...look} disabled={!liquid.length} aria-label={`Repay ${o.name}, ${formatDate(o.dueDate)}`} onClick={() => openEntry({ preset: { type: 'repayment', toAccountId: o.accountId, accountId: liquid[0].id, amountPaise: toInput(o.remainingPaise) } })}>Repay</Button>
+          ? <Button look="secondary" {...look} disabled={!liquid.length} aria-label={`Repay ${o.name}, ${formatDate(o.dueDate)}`} onClick={() => repay(o)}>Repay</Button>
           : <><Button look="secondary" {...look} aria-label={`${o.incoming ? 'Mark received' : 'Mark paid'}: ${o.name}, ${formatDate(o.dueDate)}`} onClick={() => setSheet({ pay: find(o.id) })}>{o.incoming ? 'Mark received' : 'Mark paid'}</Button><IconButton label={`Change or skip ${o.name}, ${formatDate(o.dueDate)}`} icon={SlidersHorizontal} onClick={() => setSheet({ adjust: find(o.id) })} /></>
         const row = (o, statement) => (
           <li key={o.id} className="flex flex-wrap items-center gap-x-3 gap-y-3 py-4">
@@ -79,6 +81,37 @@ export function BillsPage() {
             <ul aria-label={`Overdue dates for ${g.name}`} className="mt-2 ml-5 divide-y border-l-2 border-danger pl-4">{g.items.map(lateRow)}</ul>
           </li>
         )
+        // The same bills as stops on the line to payday. A bill missed more than once keeps its dates together.
+        const change = o => (
+          <button type="button" aria-label={`Change or skip ${o.name}, ${formatDate(o.dueDate)}`} onClick={() => setSheet({ adjust: find(o.id) })} className="flex items-center gap-0.5 rounded-card text-left font-semibold">{o.name}<ChevronRight className="size-4 shrink-0 text-muted" aria-hidden="true" /></button>
+        )
+        const stop = (o, left) => {
+          const statement = o.kind === 'statement'
+          return (
+            <>
+              <div className="flex flex-wrap justify-between gap-x-3">{statement ? <span className="font-semibold">{o.name} statement</span> : change(o)}<Money paise={-o.remainingPaise} className="font-semibold" /></div>
+              <p className="flex flex-wrap justify-between gap-x-3 text-sm text-muted"><span>{formatDay(o.dueDate)}, {o.overdue ? <strong className="text-danger">{lateText(o.dueDate, today)}</strong> : dueText(o.dueDate, today).replace(/^Due /, '')}</span>{left}</p>
+              {o.instalments && <p className="text-sm text-muted">Instalment {o.number} of {o.instalments}</p>}
+              {o.paidPaise > 0 && <p className="text-sm text-muted"><Money paise={o.paidPaise} /> paid of <Money paise={o.amountPaise} /></p>}
+              {statement && o.minimumRemainingPaise > 0 && <p className="text-sm text-muted">Minimum <Money paise={o.minimumRemainingPaise} /></p>}
+              {o.viaCard && <p className="mt-1"><Badge>Counted in card statement</Badge></p>}
+              <div className="mt-2 flex">{statement
+                ? <Button look="secondary" size="sm" disabled={!liquid.length} aria-label={`Repay ${o.name}, ${formatDate(o.dueDate)}`} onClick={() => repay(o)}>Repay</Button>
+                : <Button look="secondary" size="sm" aria-label={`Mark paid: ${o.name}, ${formatDate(o.dueDate)}`} onClick={() => setSheet({ pay: find(o.id) })}>Mark paid</Button>}</div>
+            </>
+          )
+        }
+        const lateStop = (g, left) => (
+          <>
+            <div className="flex flex-wrap justify-between gap-x-3 font-semibold"><span>{g.name}</span><Money paise={-g.remainingPaise} /></div>
+            <p className="flex flex-wrap justify-between gap-x-3 text-sm text-muted"><span>{lateNote(g)}</span>{left}</p>
+            <ul aria-label={`Overdue dates for ${g.name}`} className="mt-1 divide-y">{g.items.map(lateRow)}</ul>
+          </>
+        )
+        const steps = () => [
+          ...groupLate(late).map(g => ({ key: g.key, items: g.items, mark: icon(g.items[0], g.items[0].kind === 'statement'), render: left => g.items.length === 1 ? stop(g.items[0], left) : lateStop(g, left) })),
+          ...soon.map(o => ({ key: o.id, items: [o], mark: icon(o, o.kind === 'statement'), render: left => stop(o, left) }))
+        ]
         const commitmentRow = c => (
           <li key={c.id}><button type="button" onClick={() => setSheet({ view: c.id })} className="row-hover -mx-2 flex w-[calc(100%+16px)] items-center gap-4 rounded-card px-2 py-4 text-left">
             {icon(c)}
@@ -94,10 +127,13 @@ export function BillsPage() {
             {commitments.length === 0 && obligations.length === 0 ? (
               <Empty icon={CalendarClock} title="No bills set up" action={<Button onClick={() => setSheet({ form: true })}>Add commitment</Button>}>Add rent, family support, subscriptions, EMIs or your salary. Each date appears here until you mark it paid.</Empty>
             ) : (
-              <div className="grid gap-x-12 gap-y-12 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+              <div className="grid grid-cols-1 gap-x-12 gap-y-12 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <div className="space-y-10">
-                  {late.length === 0 && soon.length === 0 && <p className="flex items-center gap-2 font-semibold text-brand"><CircleCheck className="size-5" aria-hidden="true" />{payday ? 'Nothing else is due before payday.' : 'Nothing is overdue.'}</p>}
-                  {late.length > 0 && <Section title={<span className="flex items-center gap-2 text-danger"><CircleAlert className="size-5" aria-hidden="true" />Overdue</span>} aside={<Money paise={owed(late)} className="font-bold text-danger" />}><ul className="stagger divide-y">{groupLate(late).map(lateGroup)}</ul></Section>}{group('Before payday', soon)}{group(payday ? 'After payday' : 'Coming up', later)}
+                  {payday ? <BillsTimeline position={position} steps={steps()} /> : <>
+                  {late.length === 0 && <p className="flex items-center gap-2 font-semibold text-brand"><CircleCheck className="size-5" aria-hidden="true" />Nothing is overdue.</p>}
+                  {late.length > 0 && <Section title={<span className="flex items-center gap-2 text-danger"><CircleAlert className="size-5" aria-hidden="true" />Overdue</span>} aside={<Money paise={owed(late)} className="font-bold text-danger" />}><ul className="stagger divide-y">{groupLate(late).map(lateGroup)}</ul></Section>}
+                  </>}
+                  {group(payday ? 'After payday' : 'Coming up', later)}
                   {income.length > 0 && <Section title="Expected income" aside={<span className="text-sm text-muted">Not counted until received</span>}><ul className="divide-y">{income.map(o => row(o))}</ul></Section>}
                   {(more > 0 || all) && <Button look="secondary" onClick={() => setAll(!all)}>{all ? 'Show the next 5 weeks only' : `Show ${more} later ${more === 1 ? 'date' : 'dates'}`}</Button>}
                 </div>

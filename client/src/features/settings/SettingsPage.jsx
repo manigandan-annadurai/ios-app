@@ -82,6 +82,7 @@ export function SettingsPage() {
         <Section title="Display">
           <div className="max-w-2xl divide-y">
             <div className="grid items-center gap-3 py-5 sm:grid-cols-2"><p className="font-semibold">Theme</p><Segmented legend="Theme" name="theme" value={user.theme} onChange={theme => setPreference({ theme })} options={[{ value: 'system', label: 'System' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} /></div>
+            <label className="flex cursor-pointer items-center justify-between gap-6 py-5"><span><span className="block font-semibold">Larger amounts</span><span className="block text-sm text-muted">Makes rupee figures bigger. Other text stays the same.</span></span><input type="checkbox" className="size-5 shrink-0 accent-brand" checked={user.largeAmounts} onChange={e => setPreference({ largeAmounts: e.target.checked })} /></label>
             <label className="flex cursor-pointer items-center justify-between gap-6 py-5"><span><span className="block font-semibold">Hide amounts</span><span className="block text-sm text-muted">Masks figures on screen. Forms and exports still show them.</span></span><input type="checkbox" className="size-5 shrink-0 accent-brand" checked={user.hideAmounts} onChange={e => setPreference({ hideAmounts: e.target.checked })} /></label>
             <p className="py-5 text-sm text-muted">Amounts are in Indian rupees. Dates follow {user.timezone.replace('_', ' ')} time.</p>
           </div>

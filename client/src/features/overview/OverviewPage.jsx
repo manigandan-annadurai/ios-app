@@ -128,7 +128,7 @@ export function OverviewPage() {
     <Page title="Overview" intro={<Greeting action={<QuickAction />} />} month={month}>
       <Loaded query={query} skeleton={skeleton}>{data => (
         <div className={`stagger transition-opacity duration-200 ${query.isPlaceholderData ? 'opacity-60' : ''}`}>
-          <div className="grid gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"><div className="min-w-0 space-y-3"><PaydayPanel position={data.position} live={data.period.live} /><MonthReady data={data} /><BackupNudge /></div><Upcoming position={data.position} /></div>
+          <div className="grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"><div className="min-w-0 space-y-3"><PaydayPanel position={data.position} live={data.period.live} /><MonthReady data={data} /><BackupNudge /></div><Upcoming position={data.position} /></div>
           <MoneyFlow month={data.month} live={data.period.live} totals={data.monthTotals} />
           <BudgetAlerts data={data} />
           {data.owedPaise > 0 && <p className="mt-8 flex flex-wrap items-center justify-between gap-x-4 border-y py-2.5"><span>People owe you <Money paise={data.owedPaise} className="font-semibold" /></span>{more('/owed', 'See who')}</p>}
@@ -136,7 +136,7 @@ export function OverviewPage() {
           {!data.hasTransactions ? (
             <div className="mt-8 border-t"><Empty icon={ReceiptText} title="Log your first transaction" action={<Button onClick={() => openEntry()}>Add transaction</Button>}>Your spending line, categories and recent activity build up from here.</Empty></div>
           ) : <>
-            <div className="mt-10 grid gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+            <div className="mt-10 grid grid-cols-1 gap-x-10 gap-y-10 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
               <Section title="Net spending so far" className="min-w-0"><SpendingChart data={data} /><div className="mt-5"><Insights items={data.insights} /></div></Section>
               <Categories data={data} />
             </div>

@@ -13,7 +13,7 @@ import { ensureOccurrences } from './planning.js'
 export const clock = { now: () => new Date() }
 export const profile = db => db.get('SELECT * FROM profile WHERE id = 1')
 export const today = async db => localDate(clock.now(), (await profile(db)).timezone)
-export const publicUser = p => ({ id: 'device', name: p.name, timezone: p.timezone, currency: p.currency, paydayDay: p.paydayDay, theme: p.theme, hideAmounts: p.hideAmounts, onboarded: Boolean(p.onboardedAt), since: p.onboardedAt?.slice(0, 10) ?? null })
+export const publicUser = p => ({ id: 'device', name: p.name, timezone: p.timezone, currency: p.currency, paydayDay: p.paydayDay, theme: p.theme, hideAmounts: p.hideAmounts, largeAmounts: p.largeAmounts, onboarded: Boolean(p.onboardedAt), since: p.onboardedAt?.slice(0, 10) ?? null })
 export const updateProfile = async (db, changes) => { await db.update('profile', 1, changes); return publicUser(await profile(db)) }
 
 const isDuplicate = err => /unique/i.test(`${err?.message} ${err?.code}`)

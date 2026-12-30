@@ -15,7 +15,7 @@ import * as categories from '../services/categories.js'
 import * as commitments from '../services/commitments.js'
 import * as goals from '../services/goals.js'
 import { idempotencyKey } from '../services/idempotency.js'
-import { loadOverview, loadReport, loadSummary, pastOrCurrentMonth } from '../services/overview.js'
+import { loadCalendar, loadOverview, loadReport, loadSummary, pastOrCurrentMonth } from '../services/overview.js'
 import * as transactions from '../services/transactions.js'
 import * as users from '../services/users.js'
 import * as v from '../validation/schemas.js'
@@ -56,6 +56,7 @@ api.patch('/me', body(v.settings), async (req, res) => res.json(auth.publicUser(
 api.post('/onboarding', body(v.onboarding), async (req, res) => res.status(201).json(auth.publicUser(await users.completeOnboarding(req.user, req.input))))
 
 api.get('/overview', query(v.monthQuery), send(req => loadOverview(req.user, req.filters.month)))
+api.get('/calendar', query(v.monthQuery), send(req => loadCalendar(req.user, req.filters.month)))
 api.get('/reports', query(v.reportQuery), send(req => loadReport(req.user, req.filters)))
 api.get('/summary', query(v.monthQuery), send(req => loadSummary(req.user, req.filters.month)))
 

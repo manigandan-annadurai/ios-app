@@ -22,6 +22,7 @@ export const User = define('User', {
   paydayDay: { type: Number, default: null },
   theme: { type: String, enum: ['system', 'light', 'dark'], default: 'system' },
   hideAmounts: { type: Boolean, default: false },
+  largeAmounts: { type: Boolean, default: false },
   onboardedAt: { type: Date, default: null }
 })
 
@@ -135,6 +136,8 @@ export const Goal = define('Goal', {
   targetPaise: paise({ min: 1 }),
   targetDate: { type: String, default: null },
   note: { type: String, default: '' },
+  picture: { type: String, default: 'target' },
+  colour: { type: Number, default: null }, // null keeps the colour given by its place in the list
   entries: [{
     kind: { type: String, enum: ['contribution', 'withdrawal'], required: true },
     amountPaise: paise({ min: 1 }), accountId: owner,

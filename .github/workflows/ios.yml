@@ -90,7 +90,7 @@ jobs:
           sleep 20
           kept=$(sqlite3 "$db" "SELECT (SELECT user_version FROM pragma_user_version) || ' ' || merchant || ' ' || amountPaise || ' ' || shares FROM transactions")
           echo "After the update: $kept"
-          test "$kept" = '4 Old lunch 12000 []' || { echo 'Records from version 1.1 were not kept'; exit 1; }
+          test "$kept" = '5 Old lunch 12000 []' || { echo 'Records from version 1.1 were not kept'; exit 1; }
           xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/updated.png" || true
           # Backs up and restores through the iPhone's own database, and tries damaged files.
           xcrun simctl terminate "$phone" "$app"

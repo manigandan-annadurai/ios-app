@@ -16,6 +16,7 @@ const parse = (schema, input) => {
 const ROUTES = [
   ['GET', '/auth/session', async r => ({ user: l.publicUser(await l.profile(r.db)) })],
   ['PATCH', '/me', r => l.updateProfile(r.db, r.input), v.settings], ['POST', '/onboarding', r => l.completeOnboarding(r.db, r.input), v.onboarding],
+  ['GET', '/calendar', r => p.loadCalendar(r.db, r.input.month), v.monthQuery],
   ['GET', '/overview', r => p.loadOverview(r.db, r.input.month), v.monthQuery], ['GET', '/reports', r => p.loadReport(r.db, r.input), v.reportQuery], ['GET', '/summary', r => p.loadSummary(r.db, r.input.month), v.monthQuery],
   ['GET', '/accounts', r => l.listAccounts(r.db)], ['POST', '/accounts', r => l.createAccount(r.db, r.input, r.key), v.account],
   ['GET', '/accounts/:id', r => l.getAccount(r.db, r.id)], ['PUT', '/accounts/:id', r => l.updateAccount(r.db, r.id, r.input), v.accountUpdate], ['DELETE', '/accounts/:id', r => l.deleteAccount(r.db, r.id)],

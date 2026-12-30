@@ -69,6 +69,9 @@
   .chip[aria-pressed='true'], .chip:has(input:checked) { @apply border-brand bg-brand text-on-brand; }
   .chip:has(input:checked) .tint { color: inherit !important; }
   .link { @apply font-semibold text-brand underline decoration-brand/30 underline-offset-4 transition-colors hover:decoration-brand; }
+  /* Larger amounts, a choice in Settings. The bar and the calendar have no room to grow. */
+  [data-amounts='large'] .amount { font-size: 1.2em; }
+  [data-amounts='large'] .bar .amount { font-size: inherit; }
   .row-hover { @apply transition-colors hover:bg-sunken/60; }
 }
 

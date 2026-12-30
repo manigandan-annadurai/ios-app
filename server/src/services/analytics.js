@@ -1,6 +1,6 @@
 import { addMonths, monthEnd, monthStart } from '../domain/dates.js'
 import { comparisonPeriod, compareCategories, cumulative } from '../domain/period.js'
-import { describeDays, describeWeek, weekPeriods } from '../domain/week.js'
+import { describeCalendar, describeDays, describeWeek, weekPeriods } from '../domain/week.js'
 import { Account, Category, Transaction } from '../models/index.js'
 
 // What people owe you for a shared expense is left out. Only expenses have a shared part.
@@ -17,6 +17,13 @@ async function spendingByDay(userId, from, to) {
   return new Map(rows.map(r => [r._id, r.netPaise]))
 }
 
+export async function calendarMonth(userId, month) {
+  const [from, to] = [monthStart(month), monthEnd(month)]
+  const [spent, came] = await Promise.all([spendingByDay(userId, from, to), Transaction.aggregate([
+    { $match: { userId, type: { $in: ['income', 'payback'] }, localDate: { $gte: from, $lte: to } } }, { $group: { _id: '$localDate', total: { $sum: '$amountPaise' } } }
+  ])])
+  return describeCalendar({ month, spent, came: new Map(came.map(r => [r._id, r.total])) })
+}
 export async function compareSpending(userId, month, today) {
   const period = comparisonPeriod(month, today)
   const [now, before, categories] = await Promise.all([

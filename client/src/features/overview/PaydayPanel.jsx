@@ -5,7 +5,6 @@ import { Money } from '../../components/Money.jsx'
 import { daysBetween, formatDay } from '../../lib/dates.js'
 import { useRolling } from '../../lib/motion.js'
 import { toInput } from '../../lib/money.js'
-import { useMoney } from '../../lib/session.jsx'
 import { GoalForm } from '../goals/GoalsPage.jsx'
 import { useEntry } from '../transactions/EntryProvider.jsx'
 import { AffordSheet } from './AffordSheet.jsx'
@@ -20,14 +19,13 @@ function Line({ label, paise, sign, strong, note }) {
 }
 // Where the cash held today is already spoken for.
 function Allocation({ p }) {
-  const { money } = useMoney()
   const bills = p.commitmentsPaise + p.statementsPaise
   if (p.availablePaise < 0 || p.liquidPaise <= 0) return null
   const parts = [['Free', p.availablePaise, 'bg-mint'], ['Bills', bills, 'bg-[#ffb39f]'], ['Goals', p.reservedPaise, 'bg-[#9cc3ff]']].filter(([, v]) => v > 0)
   return (
     <div className="mt-7">
       <div className="grow flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden="true">{parts.map(([label, v, tone]) => <span key={label} className={`min-w-1.5 transition-[flex-grow] duration-500 ${tone}`} style={{ flexGrow: v / p.liquidPaise, flexBasis: 0 }} />)}</div>
-      <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">{parts.map(([label, v, tone]) => <li key={label} className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${tone}`} aria-hidden="true" /><span className="text-[#d5e4dc]">{label}</span> <span className="font-semibold">{money(v)}</span></li>)}</ul>
+      <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm">{parts.map(([label, v, tone]) => <li key={label} className="flex items-center gap-2"><span className={`size-2.5 rounded-full ${tone}`} aria-hidden="true" /><span className="text-[#d5e4dc]">{label}</span> <Money paise={v} className="font-semibold" /></li>)}</ul>
     </div>
   )
 }

@@ -15,6 +15,11 @@ export function describeDays({ today, now, before }) {
     return { date, spentPaise: date > today ? null : now.get(date) ?? 0, previousPaise: before.get(addDays(date, -7)) ?? 0 }
   })
 }
+// One month by day, for the calendar. spent is a Map of date to net spending, came a Map of date to money received.
+export function describeCalendar({ month, spent, came }) {
+  const days = [...new Set([...spent.keys(), ...came.keys()])].sort().map(date => ({ date, spentPaise: spent.get(date) ?? 0, inPaise: came.get(date) ?? 0 }))
+  return { month, days, spentPaise: sum(days.map(d => d.spentPaise)) }
+}
 // now and before are [{ categoryId, netPaise }], largest first.
 export function describeWeek({ period, live, now, before, categories }) {
   const spentPaise = sum(now.map(r => r.netPaise))

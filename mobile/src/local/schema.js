@@ -35,4 +35,8 @@ CREATE VIEW effects AS SELECT accountId, CASE WHEN type IN ('income','refund','p
 ALTER TABLE accounts ADD COLUMN upiId TEXT;
 `, `
 CREATE TABLE receipts (transactionId TEXT PRIMARY KEY REFERENCES transactions(id) ON DELETE CASCADE, image TEXT NOT NULL);
+`, `
+ALTER TABLE goals ADD COLUMN picture TEXT NOT NULL DEFAULT 'target';
+ALTER TABLE goals ADD COLUMN colour INTEGER;
+ALTER TABLE profile ADD COLUMN largeAmounts INTEGER NOT NULL DEFAULT 0;
 `]

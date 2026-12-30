@@ -4,8 +4,8 @@ import { toneOf } from '../lib/tones.js'
 
 export function Money({ paise, plus, className = '' }) {
   const { hidden, money } = useMoney()
-  if (hidden) return <span className={className} aria-label="Amount hidden">₹••••</span>
-  return <span className={`whitespace-nowrap ${className}`}>{plus && paise > 0 ? '+' : ''}{money(paise)}</span>
+  if (hidden) return <span className={className} aria-label="Amount hidden"><span className="amount">₹••••</span></span>
+  return <span className={`whitespace-nowrap ${className}`}><span className="amount">{plus && paise > 0 ? '+' : ''}{money(paise)}</span></span>
 }
 const SIGN = { expense: -1, income: 1, refund: 1, payback: 1 }
 const LOOK = { in: ['text-in', ArrowDownLeft], out: ['text-out', ArrowUpRight], move: ['text-move', ArrowLeftRight] }

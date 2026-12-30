@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { isDate, isMonth } from '../domain/dates.js'
+import { GOAL_COLOURS, GOAL_PICTURES } from '../domain/goals.js'
 import { MAX_AMOUNT } from '../domain/money.js'
 import { isUpiId } from '../domain/upi.js'
 
@@ -25,7 +26,7 @@ export const register = object({
 })
 export const login = object({ email, password: z.string('Enter your password.').min(1, 'Enter your password.').max(128) })
 export const settings = object({
-  name: text('Name', 80), paydayDay: day.nullable(), theme: z.enum(['system', 'light', 'dark']), hideAmounts: z.boolean()
+  name: text('Name', 80), paydayDay: day.nullable(), theme: z.enum(['system', 'light', 'dark']), hideAmounts: z.boolean(), largeAmounts: z.boolean()
 }).partial()
 
 const accountShape = {
@@ -112,7 +113,11 @@ export const payment = z.union([
   object({ amountPaise: positive, accountId: id('an account'), date, method: z.enum(METHODS).default('other'), note: optionalText(500) })
 ], 'Enter the payment details.')
 
-export const goal = object({ name: text('Goal name', 60), targetPaise: positive, targetDate: date.nullable().default(null), note: optionalText(300) })
+export const goal = object({
+  name: text('Goal name', 60), targetPaise: positive, targetDate: date.nullable().default(null), note: optionalText(300),
+  // Left out means unchanged.
+  picture: z.enum(GOAL_PICTURES, 'Choose a picture.').optional(), colour: z.number('Choose a colour.').int().min(1).max(GOAL_COLOURS).nullable().optional()
+})
 export const goalEntry = object({ kind: z.enum(['contribution', 'withdrawal']), amountPaise: positive, accountId: id('an account'), date, note: optionalText(200) })
 
 export const onboarding = object({

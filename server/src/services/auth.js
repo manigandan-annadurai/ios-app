@@ -65,5 +65,5 @@ export async function findSession(token) {
 export const endSession = id => Session.deleteOne({ _id: id })
 export const publicUser = u => ({
   id: String(u._id), name: u.name, email: u.email, timezone: u.timezone, currency: u.currency,
-  paydayDay: u.paydayDay, theme: u.theme, hideAmounts: u.hideAmounts, onboarded: Boolean(u.onboardedAt)
+  paydayDay: u.paydayDay, theme: u.theme, hideAmounts: u.hideAmounts, largeAmounts: Boolean(u.largeAmounts), onboarded: Boolean(u.onboardedAt)
 })

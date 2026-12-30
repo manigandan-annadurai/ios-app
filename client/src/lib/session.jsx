@@ -41,6 +41,9 @@ export function SessionProvider({ children }) {
     return () => media.removeEventListener('change', update)
   }, [theme])
 
+  const large = user?.largeAmounts ?? false
+  useEffect(() => { document.documentElement.dataset.amounts = large ? 'large' : 'normal' }, [large])
+
   const { mutate: setPreference } = useMutation({
     mutationFn: change => api.patch('/me', change),
     onMutate: change => { const before = client.getQueryData(['session']); setUser({ ...before.user, ...change }); return before },

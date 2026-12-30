@@ -85,6 +85,17 @@ test('a backup from version 1.10, before photos, can still be restored', async (
   await restore(next, JSON.stringify(old))
   assert.deepEqual(await records(next), { ...await records(phone), receipts: [] })
 })
+test('a backup from version 1.17, before goal pictures, can still be restored', async () => {
+  const { phone } = await used()
+  const old = JSON.parse(await backup(phone))
+  old.schema = 4
+  for (const g of old.data.goals) { delete g.picture; delete g.colour }
+  delete old.data.profile[0].largeAmounts
+  const next = await newPhone()
+  await restore(next, JSON.stringify(old))
+  assert.ok(old.data.goals.length > 0)
+  assert.deepEqual(await records(next), await records(phone))
+})
 test('a receipt is kept with its transaction and goes when that goes', async () => {
   const { phone, go, first } = await used()
   const path = `/transactions/${first.id}/receipt`

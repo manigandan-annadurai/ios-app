@@ -176,6 +176,30 @@ test('recurring dates clamp, repeat reads do not duplicate, edits keep paid hist
   assert.equal((await occurrence()).status, 'paid')
 })
 
+test('the calendar adds up each day as Overview does', async () => {
+  const { u, bank, second, card } = await scenario()
+  const add = (type, amount, date, more) => u.ok('POST', '/transactions', { type, amountPaise: R(amount), date, accountId: bank.id, categoryId: u.cat('Dining'), ...more })
+  const meal = await add('expense', 900, '2037-03-02', { shares: [{ name: 'Asha', amountPaise: R(300) }] })
+  await add('expense', 200, '2037-03-02', { accountId: card.id })
+  await add('expense', 500, '2037-03-04')
+  await add('refund', 100, '2037-03-04')
+  await add('refund', 50, '2037-03-05')
+  await add('income', 7000, '2037-03-04', { categoryId: u.cat('Salary') })
+  await add('transfer', 1000, '2037-03-06', { categoryId: null, toAccountId: second.id })
+  await add('payback', 300, '2037-03-07', { categoryId: null, shareOfId: meal.id, shareId: meal.shares[0].id })
+  await add('expense', 77, '2037-02-28')
+  const month = await u.ok('GET', '/calendar?month=2037-03')
+  assert.deepEqual(month.days, [
+    { date: '2037-03-02', spentPaise: R(800), inPaise: 0 }, { date: '2037-03-04', spentPaise: R(400), inPaise: R(7000) },
+    { date: '2037-03-05', spentPaise: -R(50), inPaise: 0 }, { date: '2037-03-07', spentPaise: 0, inPaise: R(300) }
+  ])
+  assert.equal(month.spentPaise, R(1150))
+  assert.equal(month.spentPaise, (await u.ok('GET', '/reports?month=2037-03')).totals.currentPaise)
+  assert.equal((await u.ok('GET', '/calendar')).month, '2037-03')
+  assert.equal((await u.call('GET', '/calendar?month=2037-04')).status, 422)
+  assert.deepEqual((await u.ok('GET', '/calendar?month=2037-01')).days, [])
+})
+
 test('goals reserve money already held and never add to it', async () => {
   const { u, bank, goal } = await scenario()
   const entry = (kind, amountPaise) => u.call('POST', `/goals/${goal.id}/entries`, { kind, amountPaise, accountId: bank.id, date: TODAY })
@@ -187,6 +211,17 @@ test('goals reserve money already held and never add to it', async () => {
   assert.equal((await u.overview()).position.liquidPaise, R(50000))
   const [g] = await u.ok('GET', '/goals')
   assert.deepEqual([g.savedPaise, g.plan.monthsLeft, g.plan.monthlyPaise], [R(35000), 6, Math.ceil(R(25000) / 6)])
+
+  // The picture and colour stay until they are changed, and larger amounts stays off until it is chosen.
+  const plain = await u.ok('POST', '/goals', { name: 'Old style', targetPaise: R(100) })
+  assert.deepEqual([plain.picture, plain.colour], ['target', null])
+  const trip = await u.ok('POST', '/goals', { name: 'Trip', targetPaise: R(100), picture: 'plane', colour: 3 })
+  assert.deepEqual([trip.picture, trip.colour], ['plane', 3])
+  const renamed = await u.ok('PUT', `/goals/${trip.id}`, { name: 'Goa trip', targetPaise: R(200) })
+  assert.deepEqual([renamed.name, renamed.picture, renamed.colour], ['Goa trip', 'plane', 3])
+  for (const wrong of [{ picture: 'rocket' }, { colour: 0 }, { colour: 6 }]) assert.equal((await u.call('POST', '/goals', { name: 'Bad', targetPaise: R(100), ...wrong })).status, 422)
+  assert.equal((await u.ok('PATCH', '/me', { theme: 'dark' })).largeAmounts, false)
+  assert.equal((await u.ok('PATCH', '/me', { largeAmounts: true })).largeAmounts, true)
 })
 
 test('budget alerts at 80% and 100%, net of refunds', async () => {
