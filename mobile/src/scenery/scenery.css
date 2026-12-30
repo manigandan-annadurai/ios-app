@@ -1,0 +1,26 @@
+/* The picture starts at the top edge of the screen, behind the bar, which is 64px and its line. */
+.scenery { inset-inline: 0; bottom: 0; top: calc(-65px - var(--ion-safe-area-top, 0px)); overflow: hidden; pointer-events: none; }
+.scenery .sky, .scenery .wash { position: absolute; inset: 0; overflow: hidden; }
+/* The drawings are made for a 47px notch and move up on phones with a smaller one. */
+.scenery .sky { bottom: auto; height: calc(189px + var(--ion-safe-area-top, 0px)); }
+.scenery .sky svg { position: absolute; bottom: 0; left: calc(50% - 195px); overflow: visible; }
+.scenery .wash { background: linear-gradient(color-mix(in srgb, var(--c) 17%, var(--canvas)), color-mix(in srgb, var(--c) 5%, var(--canvas)) 144px, var(--canvas) 60%); }
+.scenery .art-top { position: absolute; right: 0; top: calc(var(--ion-safe-area-top, 0px) - 89px); }
+.scenery .art-foot { position: absolute; left: 0; bottom: 0; }
+/* On wider screens a drawing ends before the edge, so it fades out there. */
+@media (min-width: 480px) {
+  .scenery .art-top { -webkit-mask-image: linear-gradient(to right, transparent, #000 40%); mask-image: linear-gradient(to right, transparent, #000 40%); }
+  .scenery .art-foot { -webkit-mask-image: linear-gradient(to left, transparent, #000 40%); mask-image: linear-gradient(to left, transparent, #000 40%); }
+}
+@media (max-height: 640px) { .scenery .art-foot { display: none; } }
+
+ion-header.bar { background: transparent; }
+/* Overview rests on a card that slides over the scene. */
+.over-scene { min-height: calc(100% - 92px); margin-top: 92px; border-radius: 24px 24px 0 0; background: var(--canvas); }
+@media (max-height: 480px) { .over-scene { margin-top: 48px; } }
+ion-header.bar[data-sky] { --muted: var(--ink); color: var(--ink); }
+ion-header.bar[data-sky] [data-greeting-icon] { display: none; }
+/* At night the sky is dark in light mode too, so the bar takes the light text of dark mode. */
+:root:not([data-theme='dark']) ion-header.bar[data-sky='night'] { --ink: #f1f6ef; --brand: #c5f4d8; --on-brand: #0d2a24; --sunken: #1a2e2a; }
+/* Text on a tinted page is a little darker than on the web, to keep its contrast. */
+:root:not([data-theme='dark']) { --muted: #4b5c56; --danger: #a03023; --in: #0f6b41; --out: #b53320; }

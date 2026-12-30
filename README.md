@@ -114,6 +114,12 @@ Each page has its own top bar with its icon, name, one line from your records (s
 
 - Bills & debt starts with a line from today to payday. It begins with the cash you hold after goals, takes off each unpaid bill in order, late ones first, and ends with the figure on Overview. A bill charged to a card is shown but counted through that card's statement.
 
+**Pictures behind the pages (phone app)**
+
+- Overview shows one place at four times of day: morning from 5 am, afternoon from 12, evening from 5 pm and night from 9 pm. The greeting follows the same hours, also in the web app. The sheet with your figures slides over the picture while you scroll.
+- Every other page has its own colour and drawing. They are drawn in code (`mobile/src/scenery`), need no internet, and have light and dark versions. Screen readers skip them.
+- Text colours in light mode are slightly darker in the phone app (`scenery.css`), so that text stays readable on a tinted page.
+
 **Goal pictures and larger amounts**
 
 - A goal has one of 15 pictures and 5 colours, chosen when it is added or edited. Goals from before version 1.18 show the target and keep their colour.

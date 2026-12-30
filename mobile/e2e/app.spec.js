@@ -432,6 +432,11 @@ test('the name is asked for, saved, greeted by the time of day and changed', asy
   await page.clock.setSystemTime(new Date('2026-12-29T13:00:00Z'))
   await page.clock.runFor(61_000)
   await expect(greeting).toHaveText('Good evening, Priya')
+  await expect(view.getByTestId('scene')).toHaveAttribute('data-part', 'evening')
+  await page.clock.setSystemTime(new Date('2026-12-29T15:30:00Z'))
+  await page.clock.runFor(61_000)
+  await expect(greeting).toHaveText('Good night, Priya')
+  await expect(view.getByTestId('scene')).toHaveAttribute('data-part', 'night')
   expect(problems).toEqual([])
 })
 test('someone who set up before names were asked for can add one', async ({ page }) => {
@@ -439,7 +444,7 @@ test('someone who set up before names were asked for can add one', async ({ page
   await loadDemo(page, await demoFile())
   await page.goto('/')
   const view = await arrived(page, 'Overview')
-  await expect(view.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening)$/)
+  await expect(view.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening|night)$/)
   await page.screenshot({ path: '../test-results/shots-ios/greeting-unnamed.png' })
   await view.getByRole('button', { name: 'Add your name' }).click()
   const d = await dialog(page, 'Your name')
@@ -597,8 +602,8 @@ test('money in is green, spending is coral and moves are blue, each with a sign 
   const problems = watch(page)
   let view = await setUp(page)
   const colour = l => l.evaluate(el => getComputedStyle(el).color)
-  const IN = 'rgb(18, 121, 74)'
-  const OUT = 'rgb(198, 60, 40)'
+  const IN = 'rgb(15, 107, 65)'
+  const OUT = 'rgb(181, 51, 32)'
   await page.locator('ion-tab-bar').getByRole('button', { name: 'Add transaction' }).click()
   let d = await dialog(page, 'Add transaction')
   await expect.poll(() => colour(d.locator('#entry-amount'))).toBe(OUT)
@@ -1163,5 +1168,34 @@ for (const scheme of ['light', 'dark']) test(`Can I afford this? answers, then a
   await expect((await more(page, 'Goals')).getByRole('heading', { name: 'New phone' })).toBeVisible()
   await page.setViewportSize({ width: 320, height: 640 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  expect(problems).toEqual([])
+})
+test('Overview shows the sky of the hour and every other page its own picture', async ({ page }) => {
+  const problems = watch(page)
+  await loadDemo(page, await demoFile())
+  await at(page, '2026-12-29T16:30:00Z') // 10 pm in India
+  await page.goto('/overview')
+  let view = await arrived(page, 'Overview')
+  await expect(view.getByTestId('greeting')).toHaveText(/^Good night/)
+  const scene = view.getByTestId('scene')
+  await expect(scene).toHaveAttribute('data-part', 'night')
+  expect((await scene.boundingBox()).y, 'the sky starts at the top edge').toBeLessThanOrEqual(0)
+  // The bar has light text on the night sky, and dark text again on the next page.
+  const ink = v => v.locator('ion-header.bar').evaluate(b => getComputedStyle(b).color)
+  expect(await ink(view)).toBe('rgb(241, 246, 239)')
+  await expect(page.locator('html')).toHaveAttribute('data-page', 'overview')
+  // The card slides over the scene, which stays where it is.
+  const top = (await scene.boundingBox()).y
+  await view.locator('ion-content').evaluate(async c => (await c.getScrollElement()).scrollTo(0, 300))
+  expect((await scene.boundingBox()).y).toBe(top)
+  view = await tab(page, 'Transactions')
+  expect(await ink(view)).toBe('rgb(21, 44, 41)')
+  await expect(page.locator('html')).toHaveAttribute('data-page', 'transactions')
+  await expect(view.getByTestId('page-art')).toHaveAttribute('data-page', 'transactions')
+  for (const [name, art, title] of [['Accounts', 'accounts'], ['Budgets', 'budgets'], ['Goals', 'goals'], ['Owed to you', 'owed'], ['Reports', 'reports'], ['Monthly summary', 'summary'], ['Settings', 'settings']]) {
+    view = await more(page, name, title)
+    await expect(view.getByTestId('page-art')).toHaveAttribute('data-page', art)
+    await expect(view.getByTestId('page-art')).toHaveAttribute('aria-hidden', 'true')
+  }
   expect(problems).toEqual([])
 })

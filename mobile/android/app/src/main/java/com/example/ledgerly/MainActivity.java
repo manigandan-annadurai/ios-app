@@ -79,9 +79,11 @@ public class MainActivity extends BridgeActivity {
         return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0 && getIntent().getBooleanExtra(extra, false);
     }
 
-    void lightBars(boolean lightPage) {
+    void lightBars(boolean lightPage) { lightBars(lightPage, lightPage); }
+
+    void lightBars(boolean lightTop, boolean lightPage) {
         var bars = WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
-        bars.setAppearanceLightStatusBars(lightPage);
+        bars.setAppearanceLightStatusBars(lightTop);
         bars.setAppearanceLightNavigationBars(lightPage);
     }
 

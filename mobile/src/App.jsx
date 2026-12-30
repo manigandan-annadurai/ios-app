@@ -1,11 +1,11 @@
 import { App as Device } from '@capacitor/app'
-import { Capacitor, SystemBars } from '@capacitor/core'
+import { Capacitor, SystemBars, SystemBarType } from '@capacitor/core'
 import { StatusBar, Style } from '@capacitor/status-bar'
 import { IonApp, IonBadge, IonContent, IonLabel, IonPage, IonRouterOutlet, IonTabBar, IonTabButton, IonTabs } from '@ionic/react'
 import { IonReactRouter } from '@ionic/react-router'
 import { ChevronRight, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, Navigate, Route } from 'react-router'
+import { Link, Navigate, Route, useLocation } from 'react-router'
 import { BrandMark } from '@app/components/BrandMark.jsx'
 import { Page } from '@app/components/Page.jsx'
 import { LoadError, LoadingRows } from '@app/components/Status.jsx'
@@ -15,6 +15,7 @@ import { AccountsPage } from '@app/features/accounts/AccountsPage.jsx'
 import { BillsPage } from '@app/features/bills/BillsPage.jsx'
 import { BudgetsPage } from '@app/features/budgets/BudgetsPage.jsx'
 import { GoalsPage } from '@app/features/goals/GoalsPage.jsx'
+import { usePartOfDay } from '@app/features/greeting/Greeting.jsx'
 import { OnboardingPage } from '@app/features/onboarding/OnboardingPage.jsx'
 import { OverviewPage } from '@app/features/overview/OverviewPage.jsx'
 import { OwedPage } from '@app/features/owed/OwedPage.jsx'
@@ -35,6 +36,7 @@ import { readEntryLink } from './entryLink.js'
 import { PAGE_ICONS } from './icons.js'
 import { PayProvider } from './pay/PayProvider.jsx'
 import { Welcome } from './welcome/Welcome.jsx'
+import { topColour } from './scenery/skies.js'
 
 // The browser preview has no app links, so it takes one from the address: /?link=ledgerly://add
 const previewLink = Capacitor.isNativePlatform() ? null : new URLSearchParams(location.search).get('link')
@@ -99,6 +101,16 @@ function Tabs() {
     </IonTabs>
   )
 }
+// Tells the status bar which page is on top, and at what time of day.
+function OnTop() {
+  const page = useLocation().pathname.split('/')[1]
+  const part = usePartOfDay(useSession().user.timezone)
+  useEffect(() => {
+    Object.assign(document.documentElement.dataset, { page, part })
+    return () => { delete document.documentElement.dataset.page; delete document.documentElement.dataset.part }
+  }, [page, part])
+  return null
+}
 const Plain = ({ children }) => <IonPage><IonContent><div className="pt-(--ion-safe-area-top) pb-(--ion-safe-area-bottom)">{children}</div></IonContent></IonPage>
 function FirstTime({ opened }) {
   const { user } = useSession()
@@ -111,21 +123,24 @@ export function App() {
   const ready = Boolean(user) || status === 'error'
   const [opened, setOpened] = useState(false)
   useEffect(() => { if (ready) requestAnimationFrame(() => hideSplash().then(() => setOpened(true))) }, [ready])
-  // Status bar text follows the app's theme, which can differ from the phone's.
+  // Status bar text follows the app's theme, which can differ from the phone's, and the night sky on Overview.
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return
     if (!opened) return // light text stays while the green splash is up
     const update = async () => {
-      const { theme, scene } = document.documentElement.dataset
+      const { theme, scene, page, part } = document.documentElement.dataset
       const dark = Boolean(scene) || theme === 'dark'
-      const style = dark ? Style.Dark : Style.Light
+      const darkTop = dark || (page === 'overview' && part === 'night')
+      const style = darkTop ? Style.Dark : Style.Light
       if (!isAndroid) return StatusBar.setStyle({ style })
-      await SystemBars.setStyle({ style }) // Capacitor remembers it, and sets the colour behind the bars back each time
-      await Ledgerly.setBars({ dark, color: scene ? '#10483d' : getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim() })
+      await SystemBars.setStyle({ style, bar: SystemBarType.StatusBar })
+      await SystemBars.setStyle({ style: dark ? Style.Dark : Style.Light, bar: SystemBarType.NavigationBar }) // Capacitor remembers it, and sets the colour behind the bars back each time
+      const color = scene ? '#10483d' : getComputedStyle(document.documentElement).getPropertyValue('--canvas').trim()
+      await Ledgerly.setBars({ dark, darkTop, color, topColor: scene ? color : topColour(page, part, dark) })
     }
     update()
     const observer = new MutationObserver(update)
-    observer.observe(document.documentElement, { attributeFilter: ['data-theme', 'data-scene'] })
+    observer.observe(document.documentElement, { attributeFilter: ['data-theme', 'data-scene', 'data-page', 'data-part'] })
     return () => observer.disconnect()
   }, [opened])
   return (
@@ -134,7 +149,7 @@ export function App() {
         {!user?.onboarded && <LeaveOnBack />}
         {!user ? <Plain><div className="px-6 py-12"><BrandMark /><div className="mt-8">{status === 'error' ? <LoadError error={error} retry={retry} /> : <LoadingRows rows={3} />}</div></div></Plain>
           : !user.onboarded ? <FirstTime opened={opened} />
-            : <IonReactRouter><EntryProvider><PayProvider><EntryLinks /><DeviceSync /><TabsBack /><Tabs /></PayProvider></EntryProvider></IonReactRouter>}
+            : <IonReactRouter><EntryProvider><PayProvider><OnTop /><EntryLinks /><DeviceSync /><TabsBack /><Tabs /></PayProvider></EntryProvider></IonReactRouter>}
       </ToastProvider>
     </IonApp>
   )

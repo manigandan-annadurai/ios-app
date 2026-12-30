@@ -5,7 +5,10 @@ import { useLocation } from 'react-router'
 import { Button } from '@app/components/Button.jsx'
 import { MonthSwitcher, PrivacyToggle } from '@app/components/PageParts.jsx'
 import { formatMonth } from '@app/lib/dates.js'
+import { usePartOfDay } from '@app/features/greeting/Greeting.jsx'
+import { useSession } from '@app/lib/session.jsx'
 import { PAGE_ICONS } from '../../icons.js'
+import { OverviewScene, PageArt } from '../../scenery/Scenery.jsx'
 
 export * from '@app/components/PageParts.jsx'
 // The button in the bar shows one short word. It is 36px high and can be pressed 4px above and below.
@@ -13,15 +16,16 @@ export const PageAction = ({ short, children, ...rest }) => <Button {...rest} si
 
 const ROOTS = ['overview', 'transactions', 'bills', 'more']
 // The phone frame. The bar stays in place and holds the page's icon, name, one useful line and its button.
-// Overview shows the greeting there instead (intro). Inner pages also get the native back button and swipe.
+// Overview shows the greeting there instead (intro), over a scene for the time of day. Inner pages also get the native back button and swipe.
 export function Page({ title, titleAction, intro, line, alert, month, actions, children }) {
   const { pathname } = useLocation()
   const [[, section, inner]] = useState(() => pathname.split('/')) // Ionic keeps earlier pages alive while the address moves on
   const root = ROOTS.includes(section)
   const Icon = PAGE_ICONS[section]
+  const part = usePartOfDay(useSession().user.timezone)
   return (
     <IonPage>
-      <IonHeader translucent={false} className={`bar ${intro ? '' : 'border-b'}`}>
+      <IonHeader translucent={false} className={`bar ${intro ? '' : 'border-b'}`} data-sky={intro ? part : undefined}>
         <div className={`mx-auto flex h-16 w-full max-w-[1100px] items-center gap-2.5 pr-1 md:pr-3 ${root ? 'pl-4 md:pl-6' : 'pl-1 md:pl-3'}`}>
           {!root && <IonBackButton text="" aria-label="Back" className="-mr-2.5" defaultHref={inner ? '/accounts' : '/more'} />}
           {intro ? <><h1 className="sr-only">{title}</h1><div className="min-w-0 flex-1">{intro}</div></> : <>
@@ -35,11 +39,12 @@ export function Page({ title, titleAction, intro, line, alert, month, actions, c
           <PrivacyToggle />
         </div>
       </IonHeader>
-      <IonContent>
-        <main className="mx-auto w-full max-w-[1100px] px-4 pt-4 pb-10 md:px-6">
+      <IonContent fixedSlotPlacement="before">
+        {intro ? <OverviewScene /> : <PageArt page={section} />}
+        <div className={intro ? 'over-scene' : undefined}><main className="mx-auto w-full max-w-[1100px] px-4 pt-4 pb-10 md:px-6">
           {month && <div className="mb-5"><MonthSwitcher {...month} /></div>}
           {children}
-        </main>
+        </main></div>
       </IonContent>
     </IonPage>
   )

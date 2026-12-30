@@ -1,4 +1,4 @@
-import { Moon, Sun, Sunrise } from 'lucide-react'
+import { Moon, Sun, Sunrise, Sunset } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { z } from 'zod'
 import { Button } from '../../components/Button.jsx'
@@ -11,10 +11,10 @@ import { hasName, partOfDay } from '../../lib/person.js'
 import { useSession } from '../../lib/session.jsx'
 
 export const personName = z.string().trim().min(1, 'Enter a name.').max(60, 'Use up to 60 characters.')
-const ICONS = { morning: Sunrise, afternoon: Sun, evening: Moon }
+const ICONS = { morning: Sunrise, afternoon: Sun, evening: Sunset, night: Moon }
 
 // The app can stay open for days, so the greeting follows the clock.
-function usePartOfDay(timeZone) {
+export function usePartOfDay(timeZone) {
   const [part, setPart] = useState(() => partOfDay(timeZone))
   useEffect(() => {
     const update = () => setPart(partOfDay(timeZone))

@@ -7,7 +7,7 @@ const add = page => page.getByRole('button', { name: 'Add transaction', exact: t
 test('sign up, add an expense, refresh, edit, filter, export and delete', async ({ page }) => {
   const errors = watchErrors(page)
   await signUp(page)
-  await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening), Ravi Kumar$/)
+  await expect(page.getByTestId('greeting')).toHaveText(/^Good (morning|afternoon|evening|night), Ravi Kumar$/)
   await expect(page.getByTestId('available')).toHaveText('₹50,000')
   await add(page)
   await expect(page.locator('#entry-amount')).toBeFocused()
