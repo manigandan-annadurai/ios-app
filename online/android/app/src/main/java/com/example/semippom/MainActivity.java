@@ -1,4 +1,4 @@
-package com.example.kaasukanakku;
+package com.example.semippom;
 
 import android.content.pm.ApplicationInfo;
 import android.content.res.Configuration;

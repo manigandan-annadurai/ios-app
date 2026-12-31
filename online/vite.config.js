@@ -32,15 +32,13 @@ const keepIonicSpacing = {
     return { code: code.replace(reset, ':where(:not(.ios)), $1'), map: null }
   }
 }
-// The phone apps ("vite build --mode phone") open with MG Wallet's splash, drawn with this app's own mark.
+// The phone apps ("vite build --mode phone") open with MG Wallet's splash, with this app's logo in place of the ring.
 const splash = {
   name: 'phone-splash',
-  async transformIndexHtml(html) {
-    const { mark } = await import('./src/overrides/config/brand.js')
+  transformIndexHtml(html) {
     const from = readFileSync(at('../mobile/index.html'), 'utf8')
     const style = /<style>[\s\S]*?<\/style>/.exec(from)[0], picture = /<div id="splash"[\s\S]*?<\/div>.*<\/div>/.exec(from)[0]
-    const ring = mark.ring.map(([colour, d]) => `<path pathLength="1" stroke="${colour}" d="${d}" />`).join('')
-    return html.replace('</head>', `${style}</head>`).replace('<div id="root"></div>', `<div id="root"></div>${picture.replace(/(<svg[^>]*>).*(<\/svg>)/, `$1${ring}$2`)}`)
+    return html.replace('</head>', `${style}</head>`).replace('<div id="root"></div>', `<div id="root"></div>${picture.replace(/<svg[^>]*>.*<\/svg>/, '')}`)
   }
 }
 export default defineConfig(({ mode }) => ({

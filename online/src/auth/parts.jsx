@@ -29,7 +29,7 @@ export function AuthLayout({ title, line, children, tall }) {
         <div className="auth-sky" data-part={part} data-low={tall || undefined} aria-hidden="true"><Sky part={part} dark={dark} /></div>
         <div className={`auth-name relative px-6 lg:px-12 lg:pt-11 ${tall ? 'pt-[calc(52px+var(--drop))]' : 'pt-[calc(66px+var(--drop))] [@media(max-height:640px)]:pt-[calc(52px+var(--drop))]'}`} data-light={dark || part === 'night'}>
           <div className="flex items-center gap-3">
-            <span className="[&_svg]:size-[50px]"><BrandMark compact /></span>
+            <span className="[&_img]:size-[62px]"><BrandMark compact /></span>
             <div className="lg:hidden"><p className="text-2xl leading-tight font-bold tracking-tight">{brand.name}</p><p className="text-[13.5px]">Know what is free to spend</p></div>
             <p className="hidden text-2xl font-bold tracking-tight lg:block">{brand.name}</p>
           </div>

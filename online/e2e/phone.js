@@ -6,7 +6,7 @@ export async function asPhone(page, phone, name = 'android') {
     if (method === 'getSecret') return { value: phone.kept[options.key] }
     if (method === 'setSecret') phone.kept[options.key] = options.value
     if (method === 'removeSecret') delete phone.kept[options.key]
-    if (method === 'checkAsked') return { part: '' }
+    if (method === 'checkAsked') return { part: phone.part ?? '' }
     if (method === 'saveFile') return { saved: true }
     if (method === 'getUri') return { uri: `file:///cache/${options.path}` }
     return {}

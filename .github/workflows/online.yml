@@ -1,6 +1,6 @@
-# Builds Kaasu Kanakku, the online edition, for both phones. Started by hand. The .ipa and .apk are unsigned: Sideloadly signs the first,
+# Builds Semippom, the online edition, for both phones. Started by hand. The .ipa and .apk are unsigned: Sideloadly signs the first,
 # and mobile/scripts/sign-apk.mjs the second on your own computer. The address of the Supabase project comes from the repository's secrets.
-name: Build Kaasu Kanakku
+name: Build Semippom
 on:
   workflow_dispatch:
     inputs:
@@ -44,7 +44,7 @@ jobs:
         run: ./gradlew --no-daemon -q assembleRelease assembleDebug && ls -l "$OUT"/*/*.apk
       - uses: actions/upload-artifact@v7
         with:
-          name: Kaasu-Kanakku-Android
+          name: Semippom-Android
           path: ${{ env.OUT }}/release/app-release-unsigned.apk
           if-no-files-found: error
           retention-days: 3
@@ -73,7 +73,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: Kaasu-Kanakku-Android-screenshots
+          name: Semippom-Android-screenshots
           path: ${{ runner.temp }}/shots/*
           if-no-files-found: ignore
           retention-days: 3
@@ -97,10 +97,10 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
           cp -R "$RUNNER_TEMP/device/Build/Products/Release-iphoneos/App.app" "$RUNNER_TEMP/ipa/Payload/"
-          cd "$RUNNER_TEMP/ipa" && codesign -f -s - Payload/App.app && zip -qry Kaasu-Kanakku.ipa Payload && ls -lh *.ipa
+          cd "$RUNNER_TEMP/ipa" && codesign -f -s - Payload/App.app && zip -qry Semippom.ipa Payload && ls -lh *.ipa
       - uses: actions/upload-artifact@v7
         with:
-          name: Kaasu-Kanakku-iPhone
+          name: Semippom-iPhone
           path: ${{ runner.temp }}/ipa/*.ipa
           if-no-files-found: error
           retention-days: 3
@@ -139,7 +139,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with:
-          name: Kaasu-Kanakku-iPhone-screenshots
+          name: Semippom-iPhone-screenshots
           path: |
             ${{ runner.temp }}/*.png
             ${{ runner.temp }}/start.mp4

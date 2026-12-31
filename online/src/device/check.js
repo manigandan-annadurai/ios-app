@@ -7,7 +7,7 @@ import { supabase } from '../auth/supabase.js'
 import { SIGN_IN, vault } from './native.js'
 
 const random = () => crypto.randomUUID().replaceAll('-', '')
-const available = async () => (await api.get('/overview')).summary.availablePaise
+const available = async () => (await api.get('/overview')).position.availablePaise
 const PARTS = {
   async first() {
     const person = { name: 'Check', email: `check-${random()}@example.com`, password: random() }

@@ -176,7 +176,7 @@ The app cannot confirm a payment, and Google Pay may refuse some codes opened th
 
 **How it fits together:** `mobile/src/local` answers the same requests as the web API, using SQLite. A file in `mobile/src/overrides` replaces the web file at the same path, such as the page frame and sheets. Everything else comes from `client/src` and `server/src/domain`. To change the database, add an entry to `mobile/src/local/schema.js` and never edit a released one.
 
-## Kaasu Kanakku, the online edition
+## Semippom, the online edition
 
 A separate app with sign-in, in `online/`. The plan is in [docs/MANY-USERS-PLAN.md](docs/MANY-USERS-PLAN.md). It has the sign-in pages and all the money pages, in a browser and as an iPhone and Android app that install beside MG Wallet. Receipt photos, reminders, the widget, Face ID, Scan & Pay and moving records from MG Wallet are not there yet. Use made-up data only.
 
@@ -189,7 +189,7 @@ The pages are the ones MG Wallet uses (`mobile/src/Tabs.jsx`). They ask one Supa
 5. Run `npm run build:function -w online`. In the dashboard, under Edge Functions, make a function named `ledger` from `online/supabase/functions/ledger/index.ts`, with "Verify JWT" on. Do this again after a change to `online/server`, `mobile/src/local` or `server/src/domain`.
 6. Run `npm run dev -w online` and open http://localhost:5195.
 
-**Phone apps:** the native projects are `online/ios` and `online/android`, with the ID `com.example.kaasukanakku`. They use the opening, the status bar and the file saving of MG Wallet (`mobile/src/device`). The GitHub Actions workflow **Build Kaasu Kanakku** makes both. Save the two values of `online/.env.local` as repository secrets with the same names first. It gives an unsigned `.ipa` for Sideloadly and an unsigned `.apk` for `node mobile/scripts/sign-apk.mjs unsigned.apk signed.apk key.pem cert.pem`. The build also registers a made-up person on the real server from a simulated phone, restarts the app, and deletes that person again. `node mobile/scripts/splash.js online` redraws the icon and opening screen.
+**Phone apps:** the native projects are `online/ios` and `online/android`, with the ID `com.example.semippom`. They use the opening, the status bar and the file saving of MG Wallet (`mobile/src/device`). The GitHub Actions workflow **Build Semippom** makes both. Save the two values of `online/.env.local` as repository secrets with the same names first. It gives an unsigned `.ipa` for Sideloadly and an unsigned `.apk` for `node mobile/scripts/sign-apk.mjs unsigned.apk signed.apk key.pem cert.pem`. The build also registers a made-up person on the real server from a simulated phone, restarts the app, and deletes that person again. The logo is `online/brand/logo.webp`, and `node online/scripts/pictures.js` draws the icons and the opening screen from it.
 
 `npm test -w online` checks the tables, the owner rules and the function in a small Postgres. It runs the finance suite through the function, and sends hundreds of random changes to the phone's database and to Postgres to see that every answer is the same. `npm run test:e2e -w online` checks the pages with the real function and a stand-in for Supabase's sign-in service, also as they run inside the phone apps, with a stand-in for the phone.
 

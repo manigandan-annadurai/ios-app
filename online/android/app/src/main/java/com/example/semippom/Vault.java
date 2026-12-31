@@ -1,4 +1,4 @@
-package com.example.kaasukanakku;
+package com.example.semippom;
 
 import android.content.Context;
 import android.content.SharedPreferences;

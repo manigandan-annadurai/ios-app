@@ -5,10 +5,10 @@ def androidxCoordinatorLayoutVersion = rootProject.ext.androidxCoordinatorLayout
 def coreSplashScreenVersion = rootProject.ext.coreSplashScreenVersion
 
 android {
-    namespace = "com.example.kaasukanakku"
+    namespace = "com.example.semippom"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.example.kaasukanakku"
+        applicationId "com.example.semippom"
         minSdkVersion rootProject.ext.minSdkVersion
         // The same numbers as the iPhone app. tests/version.test.js checks that.
         versionCode 1

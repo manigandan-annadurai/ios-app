@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 
 const [debugApk, releaseApk, out] = process.argv.slice(2)
-const APP = 'com.example.kaasukanakku'
+const APP = 'com.example.semippom'
 mkdirSync(out, { recursive: true })
 const adb = args => execFileSync('adb', args, { maxBuffer: 1 << 28, timeout: 120_000 })
 const shell = command => adb(['shell', command]).toString().trim()
@@ -36,12 +36,14 @@ async function tap(pattern) { const { at } = await see(pattern); shell(`input ta
 const back = () => shell('input keyevent KEYCODE_BACK')
 async function part(name) {
   stop(); adb(['logcat', '-c']); start(`--es check ${name}`)
-  const said = await until(`the answer of "${name}"`, () => /kaasu:check[^:]*: (.*)/.exec(log())?.[1], 90)
+  const said = await until(`the answer of "${name}"`, () => /semippom:check[^:]*: (.*)/.exec(log())?.[1], 90)
   if (!said.startsWith('ok')) throw new Error(said)
   return said
 }
 const vault = () => shell(`run-as ${APP} cat shared_prefs/vault.xml`)
 
+// A slow computer makes parts of Android itself too slow, and their messages would cover the app.
+shell('settings put global hide_error_dialogs 1; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS')
 adb(['install', '-r', '-t', debugApk])
 await step('it starts at the sign-in page, and Back works there', async () => {
   start(); await see(/Welcome back/); await wait(2500); picture('sign-in')
@@ -80,9 +82,9 @@ await step('the released app installs, starts and ignores the checks', async () 
   adb(['uninstall', APP]); adb(['logcat', '-c']); adb(['install', releaseApk])
   start('--es check first'); await see(/Welcome back/); await wait(6000); picture('release')
   if (!shell(`pidof ${APP}`)) throw new Error('It stopped')
-  if (log().includes('kaasu:check')) throw new Error('A released app must ignore the test switches')
+  if (log().includes('semippom:check')) throw new Error('A released app must ignore the test switches')
   return shell(`dumpsys package ${APP} | grep -E "versionName|versionCode"`).replace(/\s+/g, ' ')
 })
-writeFileSync(`${out}/problems.txt`, log().split('\n').filter(l => /^[EF]\//.test(l) && /kaasu|Capacitor|AndroidRuntime|chromium/i.test(l)).join('\n'))
+writeFileSync(`${out}/problems.txt`, log().split('\n').filter(l => /^[EF]\//.test(l) && /semippom|Capacitor|AndroidRuntime|chromium/i.test(l)).join('\n'))
 console.log(problems.length ? `\nFailed: ${problems.join('; ')}` : '\nEverything passed')
 process.exit(problems.length ? 1 : 0)

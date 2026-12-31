@@ -11,8 +11,8 @@ export async function fakeSupabase(page, share) {
     return { access_token: `${part({ alg: 'none' })}.${part({ sub: p.id, email: p.email, role: 'authenticated', exp })}.x`, token_type: 'bearer', expires_in: 3600, expires_at: exp, refresh_token: `r-${p.id}`, user: view(p) }
   }
   const pass = async (person, method, path, body, key) => {
-    person.claims ??= await (await fetch(`${LEDGER}/register`, { method: 'POST', body: JSON.stringify(person) })).json()
-    return fetch(LEDGER + path, { method, body, headers: { Authorization: `Bearer ${JSON.stringify(person.claims)}`, ...(key && { 'Idempotency-Key': key }) } })
+    person.claims ??= fetch(`${LEDGER}/register`, { method: 'POST', body: JSON.stringify(person) }).then(res => res.json()) // once, also when asked twice at the same time
+    return fetch(LEDGER + path, { method, body, headers: { Authorization: `Bearer ${JSON.stringify(await person.claims)}`, ...(key && { 'Idempotency-Key': key }) } })
   }
   const CODE = '407218'
   const state = share ?? { people, calls, CODE, down: false, confirm: true }

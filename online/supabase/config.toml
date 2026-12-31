@@ -1,5 +1,5 @@
 # Settings of the Supabase project, for the Supabase command line tool. The same values belong in the dashboard of the online project.
-project_id = "kaasu-kanakku"
+project_id = "semippom"
 
 [api]
 # "ledger" is left out on purpose: the tables are never published on the web.
@@ -23,7 +23,7 @@ otp_length = 6
 otp_expiry = 600
 
 [auth.email.template.confirmation]
-subject = "Your Kaasu Kanakku code"
+subject = "Your Semippom code"
 content_path = "./supabase/templates/confirmation.html"
 
 [auth.email.template.recovery]

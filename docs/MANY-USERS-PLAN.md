@@ -11,7 +11,7 @@ Updated 31 December 2026. Stages 1 and 2 are written and run on the Supabase pro
 
 ## The name
 
-**Chosen: Kaasu Kanakku** (காசு கணக்கு, "money accounts"). On 31 December 2026 it had no matching app in the same stores, and `.com`, `.app` and `.in` had no registration on record. Kanakkupillai, a Chennai accounting company, has a partly similar name, so ask about it. The names below were looked at first.
+**Chosen: Semippom** (சேமிப்போம், "let's save"), with the logo in `online/brand`. It was called Kaasu Kanakku for a day, and the Supabase project still is. On 31 December 2026 Apple's store in India and Google Play India showed no app with this name, and `.com` and `.app` had no registration on record. The trademark register was not searched. The names below were looked at first.
 
 A name is protected by trademark, not copyright. On 31 December 2026 these had no matching app in Apple's stores (India, US, UK) or in Google Play India, a web search found no business using them, and `.com`, `.app` and `.in` had no registration on record.
 

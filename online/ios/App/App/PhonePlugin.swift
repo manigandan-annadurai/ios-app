@@ -46,7 +46,7 @@ public class PhonePlugin: CAPPlugin, CAPBridgedPlugin {
     }
 
     private func fail(_ call: CAPPluginCall, _ status: OSStatus) {
-        Logger(subsystem: "com.example.kaasukanakku", category: "vault").error("Keychain \(status, privacy: .public)")
+        Logger(subsystem: "com.example.semippom", category: "vault").error("Keychain \(status, privacy: .public)")
         call.reject("The iPhone's safe storage did not work. Restart the iPhone and try again.", String(status))
     }
 
@@ -84,7 +84,7 @@ public class PhonePlugin: CAPPlugin, CAPBridgedPlugin {
 
 /// Keeps the sign-in in the Keychain of this iPhone. It is readable after the first unlock and is not copied to other devices or backups.
 enum Vault {
-    private static let service = "com.example.kaasukanakku.sign-in"
+    private static let service = "com.example.semippom.sign-in"
     private static func query(_ key: String?) -> [String: Any] {
         var item: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
         if let key { item[kSecAttrAccount as String] = key }

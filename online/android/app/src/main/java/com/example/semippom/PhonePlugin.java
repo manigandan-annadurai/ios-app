@@ -1,4 +1,4 @@
-package com.example.kaasukanakku;
+package com.example.semippom;
 
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
@@ -43,7 +43,7 @@ public class PhonePlugin extends Plugin {
     }
 
     private static void fail(PluginCall call, Exception problem) {
-        Log.e("kaasu:vault", problem.getClass().getSimpleName()); // the name only
+        Log.e("semippom:vault", problem.getClass().getSimpleName()); // the name only
         call.reject("The phone's safe storage did not work. Restart the phone and try again.");
     }
 
@@ -114,7 +114,7 @@ public class PhonePlugin extends Plugin {
 
     @PluginMethod
     public void checkAnswer(PluginCall call) {
-        if (!page().checkPart().isEmpty()) Log.i("kaasu:check", call.getString("text", ""));
+        if (!page().checkPart().isEmpty()) Log.i("semippom:check", call.getString("text", ""));
         call.resolve();
     }
 }

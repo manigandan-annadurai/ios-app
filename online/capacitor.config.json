@@ -1,6 +1,6 @@
 {
-  "appId": "com.example.kaasukanakku",
-  "appName": "Kaasu Kanakku",
+  "appId": "com.example.semippom",
+  "appName": "Semippom",
   "webDir": "dist/phone",
   "ios": { "contentInset": "never", "backgroundColor": "#10483d" },
   "android": { "backgroundColor": "#10483d", "minWebViewVersion": 111, "includePlugins": ["@capacitor/app", "@capacitor/filesystem", "@capacitor/keyboard"] },

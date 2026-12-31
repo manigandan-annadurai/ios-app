@@ -132,3 +132,14 @@ test('on an iPhone the clock is light on a night sky, and exports open the share
   await (await dialog(page, 'Export transactions')).getByRole('button', { name: /CSV file/ }).click()
   await expect.poll(() => called('share').length).toBe(1)
 })
+test('the check that the GitHub build runs on a simulated phone', async ({ page }) => {
+  supabase.confirm = false
+  await asPhone(page, phone)
+  for (const [part, answer] of [['first', 'ok first 5000000'], ['second', 'ok second 5000000'], ['last', 'ok last deleted']]) {
+    phone.part = part
+    await page.goto('/')
+    await expect.poll(() => called('checkAnswer').at(-1)?.options.text, { timeout: 15_000 }).toBe(answer)
+  }
+  expect(phone.kept).toEqual({})
+  expect([...supabase.people.keys()]).toEqual([EMAIL])
+})
