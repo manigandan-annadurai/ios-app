@@ -157,9 +157,12 @@ await step('the strip behind the clock has the colour of the page, and never bli
   const strip = () => { const p = adb(['exec-out', 'screencap']); const at = p.length - p.readUInt32LE(0) * p.readUInt32LE(4) * 4 + (p.readUInt32LE(0) * 4 + p.readUInt32LE(0) / 2) * 4; return [...p.subarray(at, at + 3)].join() }
   await until('Overview', async () => await path() === '/overview' && strip() !== '16,72,61', 20)
   const seen = {}
+  let before = strip()
   for (const name of ['Transactions', 'Bills', 'More', 'Overview']) {
     await press('ion-tab-button', name)
-    const colours = []; for (const end = Date.now() + 1500; Date.now() < end;) colours.push(strip())
+    // Watches for 1.5 seconds, and longer while a slow computer has not drawn the page yet.
+    const colours = []; for (const from = Date.now(); Date.now() < from + 1500 || (colours.at(-1) === before && Date.now() < from + 10_000);) colours.push(strip())
+    before = colours.at(-1)
     seen[name] = colours.at(-1)
     if (colours.includes('16,72,61')) throw new Error(`${name} turned green: ${colours.join(' ')}`)
   }

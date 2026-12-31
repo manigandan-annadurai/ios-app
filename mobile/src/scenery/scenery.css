@@ -4,6 +4,8 @@
 /* The drawings are made for a 47px notch and move up on phones with a smaller one. */
 .scenery .sky { bottom: auto; height: calc(189px + var(--ion-safe-area-top, 0px)); }
 .scenery .sky svg { position: absolute; bottom: 0; left: calc(50% - 195px); overflow: visible; }
+/* The afternoon sun is high, so it comes down by what is missing at the top, and left of the button there. */
+.scenery .high-sun { --missing: max(0px, 47px - var(--ion-safe-area-top, 0px)); translate: calc(var(--missing) * -0.75) var(--missing); }
 .scenery .wash { background: linear-gradient(color-mix(in srgb, var(--c) 17%, var(--canvas)), color-mix(in srgb, var(--c) 5%, var(--canvas)) 144px, var(--canvas) 60%); }
 .scenery .art-top { position: absolute; right: 0; top: calc(var(--ion-safe-area-top, 0px) - 89px); }
 .scenery .art-foot { position: absolute; left: 0; bottom: 0; }

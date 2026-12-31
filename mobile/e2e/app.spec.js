@@ -675,6 +675,17 @@ test('each bank keeps several UPI IDs, and paying says which one to choose', asy
   await expect(d.getByRole('radio', { name: /priya@oksbi.*Last used here/ })).toBeChecked()
   expect(problems).toEqual([])
 })
+test('the afternoon sun is whole with and without a notch', async ({ page }) => {
+  await at(page, '2026-12-30T09:30:00Z')
+  await setUp(page)
+  for (const inset of ['0px', '24px', '47px']) {
+    await page.evaluate(v => document.documentElement.style.setProperty('--ion-safe-area-top', v), inset)
+    await page.waitForTimeout(700)
+    const sun = await shown(page).locator('.high-sun circle').first().boundingBox()
+    expect(sun.y, inset).toBeGreaterThanOrEqual(0)
+    await page.screenshot({ path: `../test-results/shots-ios/sun-${inset}.png` })
+  }
+})
 test('Overview lists what each bank and cash holds, beside the figure or under it', async ({ page }) => {
   const problems = watch(page)
   await setUp(page)

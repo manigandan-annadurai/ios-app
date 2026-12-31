@@ -48,7 +48,7 @@ export function OverviewScene() {
     <div slot="fixed" className="scenery" data-testid="scene" data-part={part} aria-hidden="true">
       <div className="sky" style={{ background: `linear-gradient(${c.sky.join(',')})` }}>
         <svg viewBox="0 0 390 236" width="390" height="236">
-          <g key={part} className="sun-up">{LIGHTS[part]}</g>
+          <g className={part === 'afternoon' ? 'high-sun' : undefined}><g key={part} className="sun-up">{LIGHTS[part]}</g></g>
           <g id="scene-land">
             <g opacity={dark && part !== 'night' ? 0.3 : 1}>{AIR[part](c.birds)}</g>
             <path fill={c.far} d="M0 178C40 150 78 146 118 166c30-22 62-10 88 6 34-30 74-34 108-10 28-14 54-14 76-2v76H0Z" />
