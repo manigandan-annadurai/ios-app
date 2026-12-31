@@ -21,8 +21,8 @@ export function newId() {
   return Date.now().toString(16).padStart(12, '0') + counter.toString(16).padStart(4, '0') + [...random].map(b => b.toString(16).padStart(2, '0')).join('')
 }
 
-// driver: { run(sql, values), all(sql, values), script(sql), begin(), commit(), rollback(), erase(), saved?() }
-export async function openDatabase(driver) {
+// What the ledger code reads and writes with. driver: { run(sql, values), all(sql, values), script(sql) }
+export function connect(driver) {
   const db = {
     all: async (sql, ...values) => (await driver.all(sql, bind(values))).map(clean),
     get: async (sql, ...values) => (await db.all(sql, ...values))[0] ?? null,
@@ -42,6 +42,11 @@ export async function openDatabase(driver) {
       return db.get(`SELECT * FROM ${table} WHERE id = ?`, id)
     }
   }
+  return db
+}
+// driver: also begin(), commit(), rollback(), erase() and maybe saved()
+export async function openDatabase(driver) {
+  const db = connect(driver)
   async function transact(work) {
     await driver.begin()
     let result

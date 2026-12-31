@@ -20,9 +20,11 @@ export function skyOf(part, dark) {
     sky: [mix(s.sky[0], '#081820', night ? 0.3 : 0.8), dim(s.sky[1]), mix(s.sky[2], '#0A2027', night ? 0.25 : 0.62)]
   }
 }
+// The pages with a sky at the top: Overview, and the sign-in pages of the online edition.
+export const hasSky = page => page === 'overview' || page === 'sign-in'
 // The colour at the very top of a page. Android shows it behind the clock where the page cannot reach.
 export function topColour(page, part, dark) {
-  if (page === 'overview') return skyOf(part, dark).sky[0]
+  if (hasSky(page)) return skyOf(part, dark).sky[0]
   const styles = getComputedStyle(document.documentElement)
   const canvas = styles.getPropertyValue('--canvas').trim()
   return PAGE_TINTS[page] ? mix(canvas, styles.getPropertyValue(PAGE_TINTS[page]).trim(), 0.17) : canvas

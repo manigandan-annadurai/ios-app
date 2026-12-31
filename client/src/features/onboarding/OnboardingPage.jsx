@@ -126,7 +126,7 @@ export function OnboardingPage() {
           <Button type="submit" className="ml-auto min-w-32" pending={save.isPending || saveName.isPending}>{!last ? 'Continue' : commitments.fields.length ? 'Finish setup' : 'Finish without commitments'}</Button>
         </div>
       </form>
-      {key === 'person' && <OnboardingExtra />}
+      {step === 0 && <OnboardingExtra />}
     </main>
   )
 }

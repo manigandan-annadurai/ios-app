@@ -7,7 +7,7 @@ import { describeMonth } from '@domain/summary.js'
 import { describeBudgets, describeGoal, describeObligations, describePosition, describeSchedule, heldIn, isIncoming } from '@domain/views.js'
 import { describeCalendar, describeDays, describeWeek, weekPeriods } from '@domain/week.js'
 import { conflict, invalid, notFound } from '@server/http/errors.js'
-import { createOnce, createTransaction, currentStatements, HAS_RECEIPT, listAccounts, loadOwed, profile, today } from './ledger.js'
+import { clock, createOnce, createTransaction, currentStatements, HAS_RECEIPT, listAccounts, loadOwed, profile, today } from './ledger.js'
 import { newId } from './database.js'
 
 // Commitments and their dates
@@ -33,7 +33,7 @@ export async function loadBills(db) {
   const cards = await db.all(`SELECT id, name FROM accounts WHERE type = 'credit'`)
   const plan = describeSchedule({
     today: date, paid, cardIds: cards.map(c => c.id),
-    commitments: (await db.all('SELECT * FROM commitments ORDER BY stoppedOn, dayOfMonth, id')).map(({ requestHash, ...c }) => c), occurrences: await db.all('SELECT * FROM occurrences ORDER BY dueDate, id')
+    commitments: (await db.all('SELECT * FROM commitments ORDER BY stoppedOn IS NOT NULL, stoppedOn, dayOfMonth, id')).map(({ requestHash, ...c }) => c), occurrences: await db.all('SELECT * FROM occurrences ORDER BY dueDate, id')
   })
   return { ...plan, obligations: describeObligations({ ...plan, statements: await currentStatements(db), cards }) }
 }
@@ -121,13 +121,13 @@ export async function unlinkPayment(db, id, transactionId) {
 }
 export async function paymentCandidates(db, id) {
   const bill = await findBill(db, id)
-  return (await db.all('SELECT * FROM transactions WHERE type = ? AND occurrenceId IS NULL AND amountPaise <= ? AND localDate >= ? ORDER BY localDate DESC, occurredAt DESC LIMIT 30', bill.type, bill.remaining, addDays(bill.dueDate, -45))).map(({ requestHash, ...t }) => t)
+  return (await db.all('SELECT * FROM transactions WHERE type = ? AND occurrenceId IS NULL AND amountPaise <= ? AND localDate >= ? ORDER BY localDate DESC, occurredAt DESC, id DESC LIMIT 30', bill.type, bill.remaining, addDays(bill.dueDate, -45))).map(({ requestHash, ...t }) => t)
 }
 
 // Spending
 const NET = `SUM(CASE type WHEN 'expense' THEN amountPaise - sharedPaise ELSE -amountPaise END)`
 const SPENDING = `FROM transactions WHERE type IN ('expense', 'refund') AND localDate BETWEEN ? AND ?`
-const byCategory = (db, from, to) => db.all(`SELECT categoryId, ${NET} AS netPaise, COUNT(*) AS count ${SPENDING} GROUP BY categoryId ORDER BY netPaise DESC`, from, to)
+const byCategory = (db, from, to) => db.all(`SELECT categoryId, ${NET} AS netPaise, COUNT(*) AS count ${SPENDING} GROUP BY categoryId ORDER BY netPaise DESC, categoryId`, from, to)
 const byDay = async (db, from, to) => new Map((await db.all(`SELECT localDate, ${NET} AS net ${SPENDING} GROUP BY localDate`, from, to)).map(r => [r.localDate, r.net]))
 async function compareSpending(db, month) {
   const period = comparisonPeriod(month, await today(db))
@@ -230,7 +230,7 @@ export async function listGoals(db) {
   for (const g of await db.all('SELECT * FROM goals ORDER BY createdAt, id')) result.push(await describe(db, g))
   return result
 }
-export const createGoal = async (db, input, key) => describe(db, await createOnce(db, 'goals', key, input, extra => db.insert('goals', { ...input, ...extra, createdAt: new Date().toISOString() })))
+export const createGoal = async (db, input, key) => describe(db, await createOnce(db, 'goals', key, input, extra => db.insert('goals', { ...input, ...extra, createdAt: clock.now().toISOString() })))
 export async function updateGoal(db, id, input) { await findGoal(db, id); return describe(db, await db.update('goals', id, input)) }
 export async function deleteGoal(db, id) { await findGoal(db, id); await db.run('DELETE FROM goals WHERE id = ?', id) }
 export async function addEntry(db, id, input, key) {

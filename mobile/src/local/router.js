@@ -39,13 +39,15 @@ const ROUTES = [
   ['DELETE', '/goals/:id', r => p.deleteGoal(r.db, r.id)], ['POST', '/goals/:id/entries', r => p.addEntry(r.db, r.id, r.input, r.key), v.goalEntry]
 ].map(([method, path, handler, schema]) => ({ method, handler, schema, pattern: new RegExp(`^${path.replace('.', '\\.').replace(/:(\w+)/g, '(?<$1>[a-f\\d]{24})')}$`, 'i') }))
 
-export async function request(database, method, url, { body, key } = {}) {
+// db belongs to one transaction.
+export async function answer(db, method, url, { body, key } = {}) {
   const { pathname, searchParams } = new URL(url, 'http://device')
   for (const route of ROUTES) {
     const match = route.method === method && route.pattern.exec(pathname)
     if (!match) continue
     const input = route.schema && parse(route.schema, method === 'GET' ? Object.fromEntries(searchParams) : body)
-    return await database.transaction(db => route.handler({ db, ...match.groups, input, key })) ?? null
+    return await route.handler({ db, ...match.groups, input, key }) ?? null
   }
   throw notFound('That record')
 }
+export const request = (database, ...args) => database.transaction(db => answer(db, ...args))

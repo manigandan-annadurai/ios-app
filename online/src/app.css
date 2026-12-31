@@ -1,0 +1,36 @@
+@layer theme, base, ionic, components, utilities;
+@import '@ionic/react/css/core.css' layer(ionic);
+@import '@ionic/react/css/structure.css' layer(ionic);
+@import '../../client/src/styles/index.css';
+@import '../../mobile/src/frame.css';
+@source '../../client/src';
+@source '../../mobile/src/Tabs.jsx';
+@source '../../mobile/src/overrides/components';
+@source '../../mobile/src/scenery';
+
+/* Ionic keeps the page itself still, so the sign-in pages scroll in a box of their own. */
+.plain-page { position: absolute; inset: 0; overflow: hidden auto; }
+/* In a browser, text can be selected. */
+:root:not([data-native]) body { -webkit-user-select: auto; user-select: auto; }
+
+/* The picture above the form. The drawings are made for the top of Overview, so the sun moves aside for the name. */
+/* A tall notch or camera hole pushes the name down. */
+.auth-head { --drop: max(0px, calc(var(--ion-safe-area-top, 0px) - 40px)); }
+.auth-sky { position: absolute; inset: 0; overflow: hidden; }
+.auth-sky .sky { position: absolute; inset: 0; overflow: hidden; }
+.auth-sky .sky svg { position: absolute; bottom: 0; left: calc(50% - 195px); overflow: visible; }
+.auth-sky .sky svg > g:first-child { translate: 108px -10px; }
+.auth-sky[data-part='afternoon'] .sky svg > g:first-child { translate: 112px 78px; }
+.auth-sky[data-part='night'] .sky svg > g:first-child { translate: 122px 0; }
+.auth-sky .birds { display: none; }
+/* Under a lower sky the clouds would sit behind the name. */
+@media (max-width: 1023px) { .auth-sky[data-low]:not([data-part='night']) #scene-land > g:first-child { display: none; } }
+/* The smallest phones have no room for it beside the name. */
+@media (max-width: 359px) { .auth-sky:not([data-part='night']) :is(.sky svg > g:first-child, #scene-land > g:first-child) { display: none; } }
+/* At night the sky is dark in light mode too. */
+.auth-name { color: #152c29; }
+.auth-name[data-light='true'] { color: #f1f6ef; }
+@media (min-width: 1024px) {
+  .auth-sky .sky svg { left: 0; transform: scale(1.6); transform-origin: 0 100%; }
+  .auth-sky .birds { display: inline; }
+}

@@ -13,7 +13,7 @@ export function useBackButton(back, priority = 1) {
     return () => document.removeEventListener('ionBackButton', listen)
   }, [back, priority])
 }
-const leave = () => { Device.minimizeApp(); return true }
+export const leave = () => { Device.minimizeApp(); return true }
 export function LeaveOnBack() { useBackButton(leave); return null }
 export function TabsBack() {
   const navigate = useNavigate()

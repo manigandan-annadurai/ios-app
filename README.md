@@ -176,6 +176,23 @@ The app cannot confirm a payment, and Google Pay may refuse some codes opened th
 
 **How it fits together:** `mobile/src/local` answers the same requests as the web API, using SQLite. A file in `mobile/src/overrides` replaces the web file at the same path, such as the page frame and sheets. Everything else comes from `client/src` and `server/src/domain`. To change the database, add an entry to `mobile/src/local/schema.js` and never edit a released one.
 
+## Kaasu Kanakku, the online edition
+
+A separate app with sign-in, in `online/`. The plan is in [docs/MANY-USERS-PLAN.md](docs/MANY-USERS-PLAN.md). It has the sign-in pages and all the money pages, in a browser and as an iPhone and Android app that install beside MG Wallet. Receipt photos, reminders, the widget, Face ID, Scan & Pay and moving records from MG Wallet are not there yet. Use made-up data only.
+
+The pages are the ones MG Wallet uses (`mobile/src/Tabs.jsx`). They ask one Supabase Edge Function, `online/server`, which checks the sign-in and then runs MG Wallet's own money rules (`mobile/src/local`) on Postgres, as that person. In a browser the sign-in is kept in memory only, so reloading the page signs you out. The phone apps keep it in the iPhone Keychain or, encrypted with an Android Keystore key, in the app's own storage. The apps need internet for everything.
+
+1. Create a Supabase project in the South Asia (Mumbai) region.
+2. Run the file in `online/supabase/migrations` in the project's SQL Editor. Keep `ledger` out of the exposed schemas.
+3. Make the project's sign-in settings the same as in `online/supabase/config.toml`, and use the two emails in `online/supabase/templates`. They send a code instead of a link. The Free plan only allows this once an email sender of your own is connected (Authentication, Emails, SMTP Settings). Until then the email holds a link. "Confirm email" is off while testing, so people go straight in after registering. Turn it on before anyone else uses the app.
+4. Copy `online/.env.example` to `online/.env.local` and fill in the project's address and publishable key. Never put the secret key or database password there.
+5. Run `npm run build:function -w online`. In the dashboard, under Edge Functions, make a function named `ledger` from `online/supabase/functions/ledger/index.ts`, with "Verify JWT" on. Do this again after a change to `online/server`, `mobile/src/local` or `server/src/domain`.
+6. Run `npm run dev -w online` and open http://localhost:5195.
+
+**Phone apps:** the native projects are `online/ios` and `online/android`, with the ID `com.example.kaasukanakku`. They use the opening, the status bar and the file saving of MG Wallet (`mobile/src/device`). The GitHub Actions workflow **Build Kaasu Kanakku** makes both. Save the two values of `online/.env.local` as repository secrets with the same names first. It gives an unsigned `.ipa` for Sideloadly and an unsigned `.apk` for `node mobile/scripts/sign-apk.mjs unsigned.apk signed.apk key.pem cert.pem`. The build also registers a made-up person on the real server from a simulated phone, restarts the app, and deletes that person again. `node mobile/scripts/splash.js online` redraws the icon and opening screen.
+
+`npm test -w online` checks the tables, the owner rules and the function in a small Postgres. It runs the finance suite through the function, and sends hundreds of random changes to the phone's database and to Postgres to see that every answer is the same. `npm run test:e2e -w online` checks the pages with the real function and a stand-in for Supabase's sign-in service, also as they run inside the phone apps, with a stand-in for the phone.
+
 ## Tests
 
 ```
@@ -184,7 +201,7 @@ npm run test:e2e
 npm run test:e2e:ios
 ```
 
-- `npm test` runs the server tests, which need MongoDB and use throwaway databases, and the phone ledger tests. One finance suite runs against both MongoDB and SQLite.
+- `npm test` runs the server tests, which need MongoDB and use throwaway databases, and the phone ledger tests. One finance suite runs against MongoDB, SQLite and, with `npm test -w online`, Postgres.
 - `npm run test:e2e` drives the web app in the installed Chrome using the `ledgerly_e2e` database. Set `E2E_PROD=1` after `npm run build` to test the production build.
 - `npm run test:e2e:ios` drives the built phone app at phone and tablet sizes in Chrome. One test uses the Android wording and Back button. None of them test the native SQLite plugin, Face ID, notifications, the widget or Safari's engine. The GitHub builds check some of these on a simulated iPhone and, with `mobile/scripts/android-check.mjs`, on a simulated Android phone. The iPhone build also measures the date boxes in Safari with `mobile/scripts/datecheck.mjs`.
 - Set `PW_CHANNEL=msedge` to use Edge.

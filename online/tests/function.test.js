@@ -1,0 +1,166 @@
+import assert from 'node:assert/strict'
+import { DatabaseSync } from 'node:sqlite'
+import { after, before, test } from 'node:test'
+import { openCloud } from './cloud.js'
+const { financeSuite, R, TODAY, userHelpers } = await import('../../server/tests/finance-suite.js')
+const { openDatabase } = await import('../../mobile/src/local/database.js')
+const { clock } = await import('../../mobile/src/local/ledger.js')
+const { request } = await import('../../mobile/src/local/router.js')
+
+clock.now = () => new Date(`${TODAY}T06:30:00Z`)
+let cloud
+before(async () => { cloud = await openCloud() })
+after(() => cloud.close())
+
+const must = call => async (...args) => { const r = await call(...args); if (r.status >= 400) throw new Error(`${args[0]} ${args[1]} -> ${r.status} ${JSON.stringify(r.data)}`); return r.data }
+async function newUser({ payday = 31, name } = {}) {
+  const claims = await cloud.register(name)
+  const call = (...args) => cloud.call(claims, ...args)
+  const ok = must(call)
+  if (payday) await ok('PATCH', '/me', { paydayDay: payday })
+  return { ...await userHelpers({ call, ok }), claims }
+}
+// Every rule that is checked on the phone and on the web server, here through the function and Postgres.
+financeSuite(newUser)
+
+test('only a signed-in person gets an answer', async () => {
+  const u = await newUser()
+  const refused = async (claims, why) => assert.deepEqual([(await cloud.call(claims, 'GET', '/accounts')).status, (await cloud.call(claims, 'GET', '/accounts')).data.error.code], [401, 'signed_out'], why)
+  await refused(null, 'no token')
+  await refused({ ...u.claims, role: 'anon' }, 'the public key')
+  await refused({ ...u.claims, session_id: undefined }, 'no session')
+  await refused({ ...u.claims, session_id: crypto.randomUUID() }, 'a session that does not exist')
+  await refused({ ...u.claims, sub: (await newUser()).claims.sub }, 'the session of someone else')
+  assert.equal((await u.call('GET', '/accounts')).status, 200)
+  await cloud.sql`delete from auth.sessions where id = ${u.claims.session_id}`
+  await refused(u.claims, 'signed out on all devices')
+})
+test('one person never reaches the records of another', async () => {
+  const [priya, arun] = [await newUser(), await newUser({ name: 'Arun' })]
+  const [bank, own] = [await priya.account('Bank', 'savings', R(5000)), await arun.account('Own', 'savings', R(10))]
+  const spent = { type: 'expense', amountPaise: R(10), accountId: bank.id, categoryId: priya.cat('Dining'), method: 'upi' }
+  const paid = await priya.post(spent)
+  const goal = await priya.ok('POST', '/goals', { name: 'Trip', targetPaise: R(100) })
+  const rent = await priya.ok('POST', '/commitments', { name: 'Rent', kind: 'rent', amountPaise: R(12), categoryId: priya.cat('Rent & home'), accountId: bank.id, dayOfMonth: 12, firstMonth: '2037-03' })
+  const [bill] = (await priya.ok('GET', '/bills')).occurrences
+  const mine = { ...spent, accountId: own.id, categoryId: arun.cat('Dining'), date: TODAY }
+  for (const [status, method, path, body] of [
+    [404, 'GET', `/accounts/${bank.id}`], [404, 'DELETE', `/accounts/${bank.id}`], [404, 'PUT', `/accounts/${bank.id}`, { name: 'Mine', type: 'savings', openingPaise: 1 }],
+    [404, 'GET', `/transactions/${paid.id}`], [404, 'DELETE', `/transactions/${paid.id}`], [404, 'PUT', `/transactions/${paid.id}`, { ...mine, version: 1 }],
+    [404, 'DELETE', `/goals/${goal.id}`], [404, 'DELETE', `/commitments/${rent.id}`], [404, 'POST', `/commitments/${rent.id}/stop`], [404, 'PATCH', `/occurrences/${bill.id}`, { skipped: true }],
+    [404, 'POST', `/occurrences/${bill.id}/payments`, { amountPaise: 100, accountId: own.id, date: TODAY }], [404, 'PATCH', `/categories/${priya.cat('Dining')}`, { name: 'Mine' }],
+    [422, 'POST', '/transactions', { ...mine, accountId: bank.id }], [422, 'POST', '/transactions', { ...mine, categoryId: priya.cat('Dining') }],
+    [422, 'PUT', '/budgets', { month: '2037-03', categoryId: priya.cat('Dining'), limitPaise: 100 }]
+  ]) assert.equal((await arun.call(method, path, body)).status, status, `${method} ${path}`)
+  assert.deepEqual([(await arun.ok('GET', '/transactions')).count, Object.keys(await arun.accounts()), (await arun.ok('GET', '/bills')).occurrences.length], [0, ['Own'], 0])
+  assert.deepEqual([(await priya.accounts()).Bank.balancePaise, (await priya.ok('GET', '/transactions')).count], [R(4990), 1])
+})
+test('the name, email and settings of the person come back, and nothing internal does', async () => {
+  const u = await newUser({ payday: null })
+  const { user } = await u.ok('GET', '/auth/session')
+  assert.deepEqual([user.id, user.name, user.email, user.onboarded], [u.claims.sub, 'Priya', 'priya@example.com', false])
+  const input = { paydayDay: 1, accounts: [{ name: 'Bank', type: 'savings', openingPaise: R(100) }], commitments: [{ name: 'Rent', kind: 'rent', amountPaise: R(10), dayOfMonth: 5, accountIndex: 0 }] }
+  const done = await u.ok('POST', '/onboarding', input)
+  assert.deepEqual([done.onboarded, done.email, (await u.call('POST', '/onboarding', input)).status], [true, 'priya@example.com', 409])
+  assert.equal((await u.ok('PATCH', '/me', { theme: 'dark' })).email, 'priya@example.com')
+  for (const path of ['/accounts', '/categories', '/transactions', '/bills', '/overview', '/goals', '/budgets']) assert.doesNotMatch(JSON.stringify(await u.ok('GET', path)), /ownerId|requestHash|idempotencyKey|nameKey/, path)
+})
+test('a refused change leaves nothing behind, and two at once cannot both take the last money', async () => {
+  const u = await newUser()
+  const bank = await u.account('Bank', 'savings', R(100))
+  const goal = await u.ok('POST', '/goals', { name: 'Trip', targetPaise: R(1000) })
+  const put = () => u.call('POST', `/goals/${goal.id}/entries`, { kind: 'contribution', amountPaise: R(80), accountId: bank.id, date: TODAY })
+  assert.deepEqual((await Promise.all([put(), put()])).map(r => r.status).sort(), [201, 422])
+  const input = { type: 'expense', amountPaise: R(5), accountId: bank.id, categoryId: u.cat('Dining'), date: TODAY }
+  const same = await Promise.all([1, 2, 3].map(() => u.post(input, 'one-tap')))
+  assert.deepEqual([new Set(same.map(t => t.id)).size, (await u.ok('GET', '/transactions')).count], [1, 1])
+})
+test('files, odd requests and faults are answered safely', async t => {
+  const u = await newUser()
+  const bank = await u.account('Bank', 'savings', R(5000))
+  await u.post({ type: 'expense', amountPaise: R(10), accountId: bank.id, categoryId: u.cat('Dining'), merchant: `O'Neil? "Café" 100%`, note: 'மதிய உணவு' })
+  assert.equal((await u.ok('GET', `/transactions?q=${encodeURIComponent("o'neil? \"café\" 100%")}`)).count, 1)
+  assert.equal((await u.ok('GET', '/transactions?q=%25%25')).count, 0)
+  const csv = await u.ok('GET', '/transactions/export.csv'), book = await u.ok('GET', '/transactions/export.xlsx')
+  assert.deepEqual([...csv.bytes.slice(0, 3)], [0xef, 0xbb, 0xbf])
+  assert.match(new TextDecoder().decode(csv.bytes), /மதிய உணவு/)
+  assert.deepEqual([book.name, String.fromCharCode(...book.bytes.slice(0, 2))], [`transactions-${TODAY}.xlsx`, 'PK'])
+  assert.equal((await u.call('GET', '/nothing')).status, 404)
+  assert.equal((await u.call('GET', `/transactions/${'a'.repeat(24)}/receipt`)).status, 404)
+  assert.equal((await u.call('POST', '/transactions', '{')).status, 400)
+  assert.equal((await u.call('POST', '/transactions', JSON.stringify({ note: 'x'.repeat(200_000) }))).status, 413)
+  const before = await cloud.handler(new Request('https://x.supabase.co/functions/v1/ledger/me', { method: 'OPTIONS' }))
+  assert.deepEqual([before.status, before.headers.get('Access-Control-Allow-Origin')], [204, '*'])
+  // A fault inside is logged without the words someone typed.
+  const logged = t.mock.method(console, 'error', () => {})
+  await cloud.sql`alter table ledger.goals add constraint "always fails" check (name <> 'secret plan')`
+  const fault = await u.call('POST', '/goals', { name: 'secret plan', targetPaise: 100 })
+  await cloud.sql`alter table ledger.goals drop constraint "always fails"`
+  assert.deepEqual([fault.status, fault.data.error.message], [500, 'Something went wrong on our side. Try again.'])
+  assert.equal(logged.mock.callCount(), 1)
+  assert.doesNotMatch(JSON.stringify(logged.mock.calls[0].arguments), /secret/)
+})
+
+// The phone's own database, answering in the same shape.
+async function phone() {
+  const db = new DatabaseSync(':memory:')
+  const script = async sql => { db.exec(sql) }
+  const database = await openDatabase({ all: async (sql, v) => db.prepare(sql).all(...v).map(r => ({ ...r })), run: async (sql, v) => { db.prepare(sql).run(...v) }, script, begin: () => script('BEGIN'), commit: () => script('COMMIT'), rollback: () => script('ROLLBACK') })
+  return async (method, path, body, headers = {}) => {
+    try {
+      const data = await request(database, method, path, { body, key: headers['Idempotency-Key'] })
+      return { status: data === null ? 204 : method === 'POST' ? 201 : 200, data }
+    } catch (err) { if (!err.status) throw err; return { status: err.status, data: { error: { code: err.code, message: err.message, ...(err.fields && { fields: err.fields }) } } } }
+  }
+}
+test('phone and cloud give the same answers through hundreds of random changes', async t => {
+  let seed = Number(process.env.SEED ?? 20261231)
+  const random = n => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor(seed / 65536) % n }
+  const pick = list => list[random(list.length)]
+  const claims = await cloud.register('Me')
+  const sides = [await phone(), (...args) => cloud.call(claims, ...args)]
+  // Each side makes its own ids, so an id is known by when it first appeared.
+  const names = [new Map(), new Map()], real = [[], []]
+  const plain = (data, i) => JSON.parse(JSON.stringify(data ?? null).replace(/"([a-f\d]{24})"/g, (_, id) => { if (!names[i].has(id)) { names[i].set(id, `#${names[i].size}`); real[i].push(id) } return `"${names[i].get(id)}"` }))
+  const own = (value, i) => value === undefined ? undefined : JSON.parse(JSON.stringify(value).replace(/#(\d+)/g, (_, n) => real[i][n]))
+  let compared = 0
+  async function both(method, path, body, headers) {
+    const [a, b] = await Promise.all(sides.map(async (call, i) => { const r = await call(method, own(path, i), own(body, i), headers); return { status: r.status === 201 ? 200 : r.status, data: plain(r.data, i) } }))
+    for (const side of [a, b]) if (side.data?.user) side.data.user = { ...side.data.user, id: 0, email: 0, name: 0 }
+    for (const side of [a, b]) if (side.data && 'onboarded' in side.data) Object.assign(side.data, { id: 0, email: 0, name: 0 })
+    assert.deepEqual(b, a, `${method} ${path} ${JSON.stringify(body)}`)
+    compared++
+    return a.status < 400 ? a.data : null
+  }
+  const cats = await both('GET', '/categories')
+  const [expense, income] = ['expense', 'income'].map(k => cats.filter(c => c.kind === k).map(c => c.id))
+  const day = () => `2037-0${pick([1, 2, 2, 3])}-0${1 + random(9)}`
+  const accounts = [], cards = [], spent = [], all = [], goals = [], plans = []
+  await both('POST', '/onboarding', { paydayDay: 28, accounts: [{ name: 'Bank', type: 'savings', openingPaise: R(90000) }, { name: 'Cash', type: 'cash', openingPaise: R(900) }], commitments: [{ name: 'Rent', kind: 'rent', amountPaise: R(9000), dayOfMonth: 5, accountIndex: 0 }] })
+  accounts.push(...(await both('GET', '/accounts')).map(a => a.id))
+  cards.push((await both('POST', '/accounts', { name: 'Card', type: 'credit', openingPaise: R(1500), creditLimitPaise: R(50000) })).id)
+  const money = () => 1 + random(400000)
+  const change = {
+    async expense() { const t = await both('POST', '/transactions', { type: 'expense', amountPaise: money(), accountId: pick([...accounts, ...cards]), categoryId: pick(expense), date: day(), merchant: pick(['Tea', 'tea', 'Ñandú', 'Bus 12', '']), note: pick(['', 'a_b', '100%']), method: 'upi', ...(random(4) === 0 && { shares: [{ name: 'Asha', amountPaise: 1 }] }) }, random(5) ? {} : { 'Idempotency-Key': `key-${random(12)}` }); if (t) { spent.push(t); all.push(t) } },
+    async income() { const t = await both('POST', '/transactions', { type: 'income', amountPaise: money(), accountId: pick(accounts), categoryId: pick(income), date: day() }); if (t) all.push(t) },
+    async refund() { const e = pick(spent); if (e) { const t = await both('POST', '/transactions', { type: 'refund', amountPaise: 1 + random(e.amountPaise), accountId: e.accountId, categoryId: e.categoryId, refundOfId: e.id, date: '2037-03-09' }); if (t) all.push(t) } },
+    async payback() { const e = spent.find(x => x.shares.length); if (e) await both('POST', '/transactions', { type: 'payback', amountPaise: 1, accountId: accounts[0], shareOfId: e.id, shareId: e.shares[0].id, date: '2037-03-09' }) },
+    async move() { const card = random(2); await both('POST', '/transactions', { type: card ? 'repayment' : 'transfer', amountPaise: money(), accountId: accounts[0], toAccountId: card ? cards[0] : accounts[1], date: day() }) },
+    async edit() { const e = pick(spent); if (e) { const now = await both('GET', `/transactions/${e.id}`); if (now) await both('PUT', `/transactions/${e.id}`, { type: 'expense', amountPaise: money(), accountId: pick(accounts), categoryId: pick([now.categoryId, pick(expense)]), date: day(), version: now.version - (random(6) === 0), shares: now.shares }) } },
+    async remove() { const t = pick(all); if (t) await both('DELETE', `/transactions/${t.id}`) },
+    async plan() { const c = await both('POST', '/commitments', { name: 'Plan', kind: pick(['rent', 'emi', 'subscription']), amountPaise: money(), categoryId: pick(expense), accountId: pick(accounts), dayOfMonth: 1 + random(31), firstMonth: pick(['2036-12', '2037-02', '2037-03']), intervalMonths: pick([1, 3]) }); if (c) plans.push(c) },
+    async stop() { const c = pick(plans); if (c) await both(...(random(2) ? ['POST', `/commitments/${c.id}/stop`] : ['DELETE', `/commitments/${c.id}`])) },
+    async pay() { const o = pick((await both('GET', '/bills')).occurrences); if (o) { if (random(4)) await both('POST', `/occurrences/${o.id}/payments`, { amountPaise: 1 + random(o.amountPaise), accountId: accounts[0], date: TODAY }); else await both('PATCH', `/occurrences/${o.id}`, { skipped: true }) } await both('GET', `/occurrences/${o?.id ?? 'x'}/candidates`) },
+    async goal() { const g = await both('POST', '/goals', { name: 'Trip', targetPaise: money() }); if (g) goals.push(g.id) },
+    async save() { const g = pick(goals); if (g) await both('POST', `/goals/${g}/entries`, { kind: pick(['contribution', 'contribution', 'withdrawal']), amountPaise: 1 + random(90000), accountId: pick(accounts), date: day() }) },
+    async budget() { await both('PUT', '/budgets', { month: pick(['2037-02', '2037-03']), categoryId: pick(expense), limitPaise: money() }); if (!random(3)) await both('POST', '/budgets/copy', { month: '2037-03' }) },
+    async statement() { await both('POST', `/accounts/${cards[0]}/statements`, { statementDate: day(), dueDate: '2037-03-25', balancePaise: money(), minimumDuePaise: 1 }) }
+  }
+  const views = ['/overview', '/overview?month=2037-02', '/calendar?month=2037-02', '/reports?months=6', '/summary', '/accounts', '/transactions?limit=100', '/transactions?q=TEA&types=expense&from=2037-02-01', '/transactions?q=a_b', '/transactions/defaults', '/owed', '/budgets', '/bills', '/goals', '/categories']
+  for (let i = 0; i < 260; i++) {
+    await change[pick(Object.keys(change))]()
+    if (i % 26 === 25) for (const path of [...views, `/accounts/${cards[0]}`]) await both('GET', path)
+  }
+  t.diagnostic(`${compared} answers compared, ${all.length} payments`)
+  assert.ok(compared > 400 && all.length > 40)
+})

@@ -12,10 +12,14 @@ import { newId } from './database.js'
 import { ensureOccurrences } from './planning.js'
 
 export const clock = { now: () => new Date() }
-export const profile = db => db.get('SELECT * FROM profile WHERE id = 1')
+export const profile = db => db.get('SELECT * FROM profile')
 export const today = async db => localDate(clock.now(), (await profile(db)).timezone)
 export const publicUser = p => ({ id: 'device', name: p.name, timezone: p.timezone, currency: p.currency, paydayDay: p.paydayDay, theme: p.theme, hideAmounts: p.hideAmounts, largeAmounts: p.largeAmounts, onboarded: Boolean(p.onboardedAt), since: p.onboardedAt?.slice(0, 10) ?? null })
-export const updateProfile = async (db, changes) => { await db.update('profile', 1, changes); return publicUser(await profile(db)) }
+export async function updateProfile(db, changes) {
+  const keys = Object.keys(changes)
+  if (keys.length) await db.run(`UPDATE profile SET ${keys.map(k => `${k} = ?`).join(', ')}`, ...Object.values(changes))
+  return publicUser(await profile(db))
+}
 
 const isDuplicate = err => /unique/i.test(`${err?.message} ${err?.code}`)
 // A retry returns the first result instead of creating a second record.
@@ -82,7 +86,7 @@ export async function getAccount(db, id) {
   if (account.type !== 'credit') return account
   return {
     ...account, statements: await db.all('SELECT * FROM statements WHERE accountId = ? ORDER BY statementDate DESC LIMIT 24', id),
-    payments: (await db.all(`SELECT * FROM transactions WHERE type = 'repayment' AND toAccountId = ? ORDER BY localDate DESC, occurredAt DESC LIMIT 50`, id)).map(hide)
+    payments: (await db.all(`SELECT * FROM transactions WHERE type = 'repayment' AND toAccountId = ? ORDER BY localDate DESC, occurredAt DESC, id DESC LIMIT 50`, id)).map(hide)
   }
 }
 export const createAccount = (db, input, key) => createOnce(db, 'accounts', key, input, extra => db.insert('accounts', { ...input, ...extra, createdAt: clock.now().toISOString() }))

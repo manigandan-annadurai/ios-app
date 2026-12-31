@@ -1,0 +1,32 @@
+/* The phone frame, used by both phone apps. */
+/* Ionic components take the shared design tokens, so light and dark follow the same switch. */
+:root {
+  --ion-font-family: 'Manrope Variable', -apple-system, sans-serif;
+  --ion-background-color: var(--canvas); --ion-text-color: var(--ink);
+  --ion-toolbar-background: var(--canvas); --ion-toolbar-color: var(--ink); --ion-toolbar-border-color: var(--line);
+  --ion-tab-bar-background: var(--surface); --ion-tab-bar-border-color: var(--line); --ion-tab-bar-color: var(--muted); --ion-tab-bar-color-selected: var(--brand);
+  --ion-color-primary: var(--brand); --ion-color-primary-contrast: var(--on-brand);
+}
+/* The top bar shows the page's background (scenery.css), below the notch and beside it on a phone held sideways. */
+ion-header.bar { padding: var(--ion-safe-area-top) var(--ion-safe-area-right) 0 var(--ion-safe-area-left); }
+ion-header.bar ion-back-button { --color: var(--ink); --icon-font-size: 26px; --min-width: 40px; --min-height: 44px; --padding-start: 0; --padding-end: 0; }
+ion-tab-button { font-weight: 600; --padding-top: 4px; }
+@keyframes tab-pop { 40% { transform: scale(0.86); } }
+ion-tab-button.tab-selected svg { animation: tab-pop 260ms ease-out; }
+ion-modal { --background: var(--surface); --border-radius: 14px; }
+ion-modal ion-toolbar { --background: var(--surface); }
+ion-modal ion-content { --background: var(--surface); }
+ion-modal .sheet-form { display: flex; height: 100%; flex-direction: column; }
+ion-modal .sheet-form ion-content { flex: 1; }
+/* Text can be selected inside fields only, as in other iOS apps. */
+body { -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+/* Below 16px iOS zooms the page when a field gets focus. */
+.control { font-size: 16px; }
+input[type='time'].control { display: block; appearance: none; text-align: center; }
+input[type='time'].control:disabled { opacity: 0.5; }
+/* Inner pages have the native back button and swipe instead. */
+[data-web-back] { display: none; }
+
+/* How many bills are overdue, on the Bills tab. */
+ion-tab-button .late-badge { position: absolute; top: 2px; inset-inline-start: calc(50% + 5px); min-width: 18px; padding: 1px 5px; line-height: 16px; border-radius: 9px; --background: #AD382B; --color: #fff; --padding-start: 5px; --padding-end: 5px; font-size: 11px; font-weight: 700; }

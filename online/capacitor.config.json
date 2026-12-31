@@ -1,0 +1,12 @@
+{
+  "appId": "com.example.kaasukanakku",
+  "appName": "Kaasu Kanakku",
+  "webDir": "dist/phone",
+  "ios": { "contentInset": "never", "backgroundColor": "#10483d" },
+  "android": { "backgroundColor": "#10483d", "minWebViewVersion": 111, "includePlugins": ["@capacitor/app", "@capacitor/filesystem", "@capacitor/keyboard"] },
+  "server": { "errorPath": "update.html" },
+  "plugins": {
+    "SystemBars": { "initialViewportFitValueHint": "cover" },
+    "Keyboard": { "resize": "native" }
+  }
+}

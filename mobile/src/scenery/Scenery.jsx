@@ -11,7 +11,7 @@ const watchTheme = changed => {
   observer.observe(document.documentElement, { attributeFilter: ['data-theme'] })
   return () => observer.disconnect()
 }
-const useDark = () => useSyncExternalStore(watchTheme, () => document.documentElement.dataset.theme === 'dark')
+export const useDark = () => useSyncExternalStore(watchTheme, () => document.documentElement.dataset.theme === 'dark')
 
 const Palm = ({ x, y, s, flip = 1 }) => (
   <g transform={`translate(${x} ${y}) scale(${s * flip} ${s})`}>
@@ -20,7 +20,7 @@ const Palm = ({ x, y, s, flip = 1 }) => (
   </g>
 )
 const Cloud = ({ x, y, s, o }) => <path transform={`translate(${x} ${y}) scale(${s})`} fill="#fff" opacity={o} d="M4 16a8 8 0 0 1 2-15.6A12 12 0 0 1 28-2a9 9 0 0 1 9 5 7 7 0 0 1 2 13Z" />
-const Birds = ({ at, colour }) => <g fill="none" stroke={colour} strokeWidth="1.8" strokeLinecap="round">{at.map(([x, y, s]) => <path key={x} transform={`translate(${x} ${y}) scale(${s})`} d="M0 0q4-5 8 0 4-5 8 0" />)}</g>
+const Birds = ({ at, colour }) => <g className="birds" fill="none" stroke={colour} strokeWidth="1.8" strokeLinecap="round">{at.map(([x, y, s]) => <path key={x} transform={`translate(${x} ${y}) scale(${s})`} d="M0 0q4-5 8 0 4-5 8 0" />)}</g>
 const STARS = [[24, 22, 1.2], [70, 38, 0.9], [118, 16, 1.3], [150, 50, 0.9], [182, 26, 1], [212, 62, 1.2], [262, 18, 0.9], [300, 40, 1.3], [352, 22, 1], [374, 58, 0.9], [40, 122, 1], [96, 116, 0.8], [160, 112, 1.1], [330, 120, 0.9], [236, 104, 0.8]]
 
 const LIGHTS = {
@@ -39,33 +39,34 @@ const AIR = {
 // The land is drawn once, 390 wide. Wider screens get mirrored copies beside it, whose edges meet.
 const COPIES = ['scale(-1 1)', 'translate(780) scale(-1 1)', 'translate(-780)', 'translate(780)', 'translate(-780) scale(-1 1)', 'translate(1560) scale(-1 1)']
 
-/** The same place in the morning, afternoon, evening and at night, behind the top of Overview. */
-export function OverviewScene() {
-  const part = usePartOfDay(useSession().user.timezone)
-  const dark = useDark()
+/** The same place in the morning, afternoon, evening and at night. */
+export function Sky({ part, dark }) {
   const c = skyOf(part, dark)
   return (
-    <div slot="fixed" className="scenery" data-testid="scene" data-part={part} aria-hidden="true">
-      <div className="sky" style={{ background: `linear-gradient(${c.sky.join(',')})` }}>
-        <svg viewBox="0 0 390 236" width="390" height="236">
-          <g className={part === 'afternoon' ? 'high-sun' : undefined}><g key={part} className="sun-up">{LIGHTS[part]}</g></g>
-          <g id="scene-land">
-            <g opacity={dark && part !== 'night' ? 0.3 : 1}>{AIR[part](c.birds)}</g>
-            <path fill={c.far} d="M0 178C40 150 78 146 118 166c30-22 62-10 88 6 34-30 74-34 108-10 28-14 54-14 76-2v76H0Z" />
-            <path fill={c.mid} d="M0 190c36-20 82-22 126-3 26 4 60 4 96-1 50-24 112-24 168-4v54H0Z" />
-            <path fill={c.lake} d="M96 186c50-5 160-5 212 1 20 6 10 20-20 26H120c-34-6-50-22-24-27Z" />
-            <path fill={c.near} d="M0 188c44-8 86 0 118 16 40 14 96 12 146-2 40-16 84-22 126-16v50H0Z" />
-            <g transform="translate(304 194)"><path d="M0 0v-13h22V0Z" fill={c.wall} /><path d="M-4-12 11-23l15 11Z" fill={c.roof} /><path d="M4-9h5v5H4Zm9 0h5v9h-5Z" fill={c.light} /></g>
-            <g fill={c.front}><Palm x={50} y={197} s={0.95} /><Palm x={70} y={200} s={0.7} flip={-1} /><Palm x={350} y={196} s={0.85} flip={-1} /></g>
-            <path fill={c.front} d="M0 204c60-10 120 10 190 8s140-24 200-8v32H0Z" />
-          </g>
-          {part === 'evening' && <Reflection colour="#D9512F" opacity=".7" />}
-          {part === 'night' && <Reflection colour="#F6ECC9" opacity=".6" />}
-          {COPIES.map(place => <use key={place} href="#scene-land" transform={place} />)}
-        </svg>
-      </div>
+    <div className="sky" style={{ background: `linear-gradient(${c.sky.join(',')})` }}>
+      <svg viewBox="0 0 390 236" width="390" height="236">
+        <g className={part === 'afternoon' ? 'high-sun' : undefined}><g key={part} className="sun-up">{LIGHTS[part]}</g></g>
+        <g id="scene-land">
+          <g opacity={dark && part !== 'night' ? 0.3 : 1}>{AIR[part](c.birds)}</g>
+          <path fill={c.far} d="M0 178C40 150 78 146 118 166c30-22 62-10 88 6 34-30 74-34 108-10 28-14 54-14 76-2v76H0Z" />
+          <path fill={c.mid} d="M0 190c36-20 82-22 126-3 26 4 60 4 96-1 50-24 112-24 168-4v54H0Z" />
+          <path fill={c.lake} d="M96 186c50-5 160-5 212 1 20 6 10 20-20 26H120c-34-6-50-22-24-27Z" />
+          <path fill={c.near} d="M0 188c44-8 86 0 118 16 40 14 96 12 146-2 40-16 84-22 126-16v50H0Z" />
+          <g transform="translate(304 194)"><path d="M0 0v-13h22V0Z" fill={c.wall} /><path d="M-4-12 11-23l15 11Z" fill={c.roof} /><path d="M4-9h5v5H4Zm9 0h5v9h-5Z" fill={c.light} /></g>
+          <g fill={c.front}><Palm x={50} y={197} s={0.95} /><Palm x={70} y={200} s={0.7} flip={-1} /><Palm x={350} y={196} s={0.85} flip={-1} /></g>
+          <path fill={c.front} d="M0 204c60-10 120 10 190 8s140-24 200-8v32H0Z" />
+        </g>
+        {part === 'evening' && <Reflection colour="#D9512F" opacity=".7" />}
+        {part === 'night' && <Reflection colour="#F6ECC9" opacity=".6" />}
+        {COPIES.map(place => <use key={place} href="#scene-land" transform={place} />)}
+      </svg>
     </div>
   )
+}
+/** The sky behind the top of Overview. */
+export function OverviewScene() {
+  const part = usePartOfDay(useSession().user.timezone)
+  return <div slot="fixed" className="scenery" data-testid="scene" data-part={part} aria-hidden="true"><Sky part={part} dark={useDark()} /></div>
 }
 
 // Fill and line in the page's colour. Both stay so faint that the text on top keeps its contrast.

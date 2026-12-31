@@ -1,0 +1,147 @@
+# Builds Kaasu Kanakku, the online edition, for both phones. Started by hand. The .ipa and .apk are unsigned: Sideloadly signs the first,
+# and mobile/scripts/sign-apk.mjs the second on your own computer. The address of the Supabase project comes from the repository's secrets.
+name: Build Kaasu Kanakku
+on:
+  workflow_dispatch:
+    inputs:
+      phones:
+        description: Which phone
+        type: choice
+        options: [both, android, iphone]
+        default: both
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+env:
+  VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+  VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+jobs:
+  android:
+    if: inputs.phones != 'iphone'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OUT: ${{ github.workspace }}/online/android/app/build/outputs/apk
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: npm ci
+      - run: test -n "$VITE_SUPABASE_URL" -a -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo 'Set the two VITE_SUPABASE_ secrets of this repository first'; exit 1; }
+      - run: npm test -w online
+      - run: npm run sync:android -w online
+      - name: Build for Android
+        working-directory: online/android
+        run: ./gradlew --no-daemon -q assembleRelease assembleDebug && ls -l "$OUT"/*/*.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kaasu-Kanakku-Android
+          path: ${{ env.OUT }}/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 3
+      - name: Try the signing with a throwaway key
+        run: |
+          openssl req -x509 -newkey rsa:3072 -nodes -days 30 -subj '/CN=Throwaway' -keyout "$RUNNER_TEMP/key.pem" -out "$RUNNER_TEMP/cert.pem" 2> /dev/null
+          node mobile/scripts/sign-apk.mjs "$OUT/release/app-release-unsigned.apk" "$RUNNER_TEMP/release.apk" "$RUNNER_TEMP/key.pem" "$RUNNER_TEMP/cert.pem"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --verbose --min-sdk-version 26 "$RUNNER_TEMP/release.apk"
+          "$tools/zipalign" -c -P 16 4 "$RUNNER_TEMP/release.apk" && echo 'Aligned'
+      - name: Check on a simulated Android phone
+        timeout-minutes: 20
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          # The tools look in different places by themselves.
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"; mkdir -p "$ANDROID_AVD_HOME"
+          image='system-images;android-36;google_apis;x86_64'
+          (yes || true) | sdkmanager --install emulator platform-tools "$image" > /dev/null
+          echo no | avdmanager create avd -n phone -k "$image" -d pixel_7 --force
+          emulator -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > "$RUNNER_TEMP/emulator.txt" 2>&1 &
+          timeout 300 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          adb shell 'svc power stayon true; input keyevent 82'
+          node online/scripts/android-check.mjs "$OUT/debug/app-debug.apk" "$RUNNER_TEMP/release.apk" "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Kaasu-Kanakku-Android-screenshots
+          path: ${{ runner.temp }}/shots/*
+          if-no-files-found: ignore
+          retention-days: 3
+  iphone:
+    if: inputs.phones != 'android'
+    runs-on: xcode-27
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: test -n "$VITE_SUPABASE_URL" -a -n "$VITE_SUPABASE_PUBLISHABLE_KEY" || { echo 'Set the two VITE_SUPABASE_ secrets of this repository first'; exit 1; }
+      - run: npm run sync -w online
+      - name: Build for iPhone
+        working-directory: online/ios/App
+        run: xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/device" CODE_SIGNING_ALLOWED=NO -quiet build
+      - name: Package
+        run: |
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/device/Build/Products/Release-iphoneos/App.app" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa" && codesign -f -s - Payload/App.app && zip -qry Kaasu-Kanakku.ipa Payload && ls -lh *.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Kaasu-Kanakku-iPhone
+          path: ${{ runner.temp }}/ipa/*.ipa
+          if-no-files-found: error
+          retention-days: 3
+      - name: Check on a simulated iPhone
+        working-directory: online/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/sim" CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO -quiet build
+          phone=$(xcrun simctl list devices available -j | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const d=Object.entries(JSON.parse(s).devices).filter(([k])=>k.includes("iOS")).flatMap(([,v])=>v).filter(x=>/^iPhone \d+( Pro)?$/.test(x.name));if(!d.length)throw Error("No iPhone simulator");console.log(d.at(-1).udid)})')
+          built="$RUNNER_TEMP/sim/Build/Products/Debug-iphonesimulator/App.app"
+          app=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$built/Info.plist")
+          xcrun simctl bootstatus "$phone" -b
+          xcrun simctl install "$phone" "$built"
+          shot() { xcrun simctl io "$phone" screenshot "$RUNNER_TEMP/$1.png" > /dev/null 2>&1 || echo "No picture of $1"; }
+          xcrun simctl launch "$phone" "$app"; sleep 20; shot sign-in
+          answer="$(xcrun simctl get_app_container "$phone" "$app" data)/Library/Caches/check.txt"
+          result=0
+          # A made-up person registers on the real server, is still signed in after a restart, and is deleted.
+          for part in first second last; do
+            rm -f "$answer"; xcrun simctl terminate "$phone" "$app" || true
+            xcrun simctl launch "$phone" "$app" -check $part
+            for _ in $(seq 90); do test -s "$answer" && break; sleep 1; done
+            said=$(cat "$answer" 2>/dev/null || echo 'no answer')
+            echo "Check: $said"
+            case "$said" in "ok $part"*) ;; *) result=1 ;; esac
+            sleep 6; shot "$part"
+          done
+          xcrun simctl terminate "$phone" "$app" || true
+          xcrun simctl io "$phone" recordVideo --codec h264 --force "$RUNNER_TEMP/start.mp4" & film=$!
+          sleep 3; xcrun simctl launch "$phone" "$app"; sleep 8
+          # Not grep -q: it leaves early, which breaks the pipe and looks like a failure.
+          xcrun simctl spawn "$phone" launchctl list | grep "$app" > /dev/null || { echo 'The app stopped running'; result=1; }
+          kill -INT $film || true
+          for _ in $(seq 20); do kill -0 $film 2>/dev/null || break; sleep 1; done
+          kill -9 $film 2>/dev/null || true
+          test $result = 0
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: Kaasu-Kanakku-iPhone-screenshots
+          path: |
+            ${{ runner.temp }}/*.png
+            ${{ runner.temp }}/start.mp4
+          if-no-files-found: ignore
+          retention-days: 3

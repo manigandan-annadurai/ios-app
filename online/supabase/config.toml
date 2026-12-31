@@ -1,0 +1,35 @@
+# Settings of the Supabase project, for the Supabase command line tool. The same values belong in the dashboard of the online project.
+project_id = "kaasu-kanakku"
+
+[api]
+# "ledger" is left out on purpose: the tables are never published on the web.
+schemas = ["public"]
+
+[db]
+major_version = 17
+
+[auth]
+site_url = "http://localhost:5195"
+enable_signup = true
+minimum_password_length = 10
+
+[auth.email]
+enable_signup = true
+# Off while testing with made-up data. Turn it on before other people use the app, or anyone can register someone else's address.
+enable_confirmations = false
+double_confirm_changes = true
+secure_password_change = true
+otp_length = 6
+otp_expiry = 600
+
+[auth.email.template.confirmation]
+subject = "Your Kaasu Kanakku code"
+content_path = "./supabase/templates/confirmation.html"
+
+[auth.email.template.recovery]
+subject = "Your code for a new password"
+content_path = "./supabase/templates/recovery.html"
+
+[functions.ledger]
+# Supabase turns forged sign-ins away first. The function then checks each one again, and that it was not signed out.
+verify_jwt = true
