@@ -1,5 +1,6 @@
 // A backup is one readable JSON file with every record on the phone. Restoring replaces everything or changes nothing.
 import { AppError } from '@server/http/errors.js'
+import { LISTS } from './database.js'
 import { isReceipt, today } from './ledger.js'
 import { MIGRATIONS } from './schema.js'
 
@@ -56,7 +57,7 @@ export async function restoreBackup(db, backup) {
     const rows = backup.data[table]
     if (!rows.length) continue
     const names = Object.keys(rows[0] ?? {})
-    const sound = rows.every(r => r && Object.keys(r).length === names.length && names.every(n => known.has(n) && n in r && fits(r[n], known.get(n))) && (!('shares' in r) || isList(r.shares)) && (table !== 'receipts' || isReceipt(r.image)))
+    const sound = rows.every(r => r && Object.keys(r).length === names.length && names.every(n => known.has(n) && n in r && fits(r[n], known.get(n))) && LISTS.every(n => !(n in r) || isList(r[n])) && (table !== 'receipts' || isReceipt(r.image)))
     // A column added since the backup was made takes its default.
     if (!sound || (backup.schema === MIGRATIONS.length && names.length !== known.size)) throw bad(DAMAGED)
     const size = table === 'receipts' ? 1 : Math.max(1, Math.floor(900 / names.length)) // SQLite limits how many values one statement takes

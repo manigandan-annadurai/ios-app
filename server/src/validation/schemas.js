@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { isDate, isMonth } from '../domain/dates.js'
 import { GOAL_COLOURS, GOAL_PICTURES } from '../domain/goals.js'
 import { MAX_AMOUNT } from '../domain/money.js'
-import { isUpiId } from '../domain/upi.js'
+import { isUpiId, upiIdsOf } from '../domain/upi.js'
 
 const object = shape => z.strictObject(shape)
 const text = (label, max) => z.string(`${label} is required.`).trim().min(1, `${label} is required.`).max(max, `${label} can have up to ${max} characters.`)
@@ -29,16 +29,19 @@ export const settings = object({
   name: text('Name', 80), paydayDay: day.nullable(), theme: z.enum(['system', 'light', 'dark']), hideAmounts: z.boolean(), largeAmounts: z.boolean()
 }).partial()
 
+const upiId = z.string().trim().max(320, 'That UPI ID is too long.').refine(isUpiId, 'Enter a UPI ID such as name@okbank.')
 const accountShape = {
   name: text('Account name', 60), type: z.enum(['cash', 'savings', 'credit'], 'Choose an account type.'),
   openingPaise: signed, creditLimitPaise: positive.nullable().default(null),
   // Left out means unchanged, so a form that does not show it cannot clear it.
-  upiId: z.string().trim().max(320, 'That UPI ID is too long.').refine(isUpiId, 'Enter a UPI ID such as name@okbank.').nullable().optional()
+  upiId: upiId.nullable().optional(), otherUpiIds: z.array(upiId).max(9, 'Add up to 10 UPI IDs to a bank.').optional()
 }
 const accountRules = (value, ctx) => {
   if (value.type === 'credit' && !value.creditLimitPaise) ctx.addIssue({ code: 'custom', path: ['creditLimitPaise'], message: 'Enter the credit limit.' })
   if (value.type !== 'credit' && value.creditLimitPaise) ctx.addIssue({ code: 'custom', path: ['creditLimitPaise'], message: 'Only credit cards have a limit.' })
-  if (value.type !== 'savings' && value.upiId) ctx.addIssue({ code: 'custom', path: ['upiId'], message: 'Only bank accounts have a UPI ID.' })
+  if (value.type !== 'savings' && upiIdsOf(value).length) ctx.addIssue({ code: 'custom', path: ['upiId'], message: 'Only bank accounts have a UPI ID.' })
+  if (value.otherUpiIds?.length && !value.upiId) ctx.addIssue({ code: 'custom', path: ['upiId'], message: 'Choose the main UPI ID.' })
+  if (new Set(upiIdsOf(value).map(x => x.toLowerCase())).size < upiIdsOf(value).length) ctx.addIssue({ code: 'custom', path: ['otherUpiIds'], message: 'This UPI ID is already added.' })
 }
 export const account = object(accountShape).superRefine(accountRules)
 export const accountUpdate = object({ ...accountShape, archived: z.boolean().default(false) }).superRefine(accountRules)
@@ -56,7 +59,7 @@ export const categoryUpdate = object({ name: text('Category name', 40), icon, ar
 const transactionShape = {
   type: z.enum(TYPES), amountPaise: positive, date, time: time.optional(), accountId: id('an account'),
   toAccountId: id('a destination account').nullable().default(null), categoryId: id('a category').nullable().default(null),
-  merchant: optionalText(80), note: optionalText(500), method: z.enum(METHODS).default('other'),
+  merchant: optionalText(80), note: optionalText(500), method: z.enum(METHODS).default('other'), upiId: upiId.nullable().optional(),
   refundOfId: id('the original expense').nullable().default(null),
   shares: z.array(object({ id: id('a person').optional(), name: text('Name', 60), amountPaise: positive })).max(20, 'Split with up to 20 people.').default([]),
   shareOfId: id('the shared expense').nullable().default(null), shareId: id('who paid you back').nullable().default(null)

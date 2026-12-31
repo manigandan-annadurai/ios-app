@@ -7,10 +7,11 @@ import { useToast } from '@app/components/Toast.jsx'
 import { api } from '@app/lib/api.js'
 import { useSave } from '@app/lib/form.js'
 import { markSaved } from '@app/lib/motion.js'
-import { useNames } from '@app/lib/queries.js'
+import { useAccounts, useNames } from '@app/lib/queries.js'
 import { useMoney } from '@app/lib/session.jsx'
 import { Ledgerly } from '../device/bridge.js'
 import { useDevice } from '../device/useDevice.js'
+import { findOption, PaidFrom, payingAccounts, payOptions } from './PaidFrom.jsx'
 import { PaySheet } from './PaySheet.jsx'
 import { TransferSheet } from './TransferSheet.jsx'
 import { readUpiCode } from './upi.js'
@@ -23,8 +24,14 @@ function Outcome({ payment, onLater }) {
   const { money } = useMoney()
   const toast = useToast()
   const names = useNames()
-  const { entry, key } = payment
-  const transfer = entry.type === 'transfer'
+  const { key } = payment
+  const transfer = payment.entry.type === 'transfer'
+  // Another bank may have been chosen in Google Pay, so the account can be corrected before anything is saved.
+  const [from, setFrom] = useState(null)
+  const [changing, setChanging] = useState(false)
+  const entry = { ...payment.entry, ...from }
+  const accounts = useAccounts().data
+  const options = transfer || !accounts ? [] : payOptions(payingAccounts(accounts))
   const paid = useSave({
     save: async () => { const saved = await api.post('/transactions', entry, key); await Ledgerly.clearPayment(); return saved },
     onDone: t => { markSaved(t.id); toast(`${transfer ? 'Transfer' : 'Expense'} of ${money(t.amountPaise)} saved`) }
@@ -32,9 +39,13 @@ function Outcome({ payment, onLater }) {
   const unpaid = useSave({ save: () => Ledgerly.clearPayment(), onDone: () => toast('Nothing was saved') })
   const busy = paid.isPending || unpaid.isPending
   return (
-    <Sheet modal title="Did it go through?" onClose={onLater}>
+    <Sheet modal={changing ? 1 : options.length > 1 ? 0.6 : 0.5} title="Did it go through?" onClose={onLater}>
       <p className="text-lg font-bold">{money(entry.amountPaise)} {transfer && `from ${names.account(entry.accountId)?.name ?? 'your bank'} `}to {transfer ? names.account(entry.toAccountId)?.name ?? 'your bank' : entry.merchant}</p>
-      <p className="mt-1 text-muted">Check in Google Pay first. If it is still processing, close this and answer later.</p>
+      {!transfer && <p className="mt-1 break-all text-muted">From {[names.account(entry.accountId)?.name ?? 'your account', entry.upiId].filter(Boolean).join(', ')}</p>}
+      {options.length > 1 && (changing
+        ? <div className="mt-4"><PaidFrom options={options} value={findOption(options, entry)?.value} onChange={v => { const { accountId, upiId } = options.find(o => o.value === v); setFrom({ accountId, upiId }) }} /></div>
+        : <div className="mt-4 flex items-center justify-between gap-3 rounded-card bg-sunken pl-3.5"><span>Paid from another bank?</span><button type="button" className="min-h-11 px-3.5 font-semibold text-brand" onClick={() => setChanging(true)}>Change</button></div>)}
+      <p className="mt-3 text-muted">Check in Google Pay first. If it is still processing, close this and answer later.</p>
       <ErrorText>{(paid.error ?? unpaid.error)?.message}</ErrorText>
       <div className="mt-5 grid gap-2.5">
         <Button onClick={() => paid.mutate()} pending={paid.isPending} disabled={busy}>Yes, save the {transfer ? 'transfer' : 'expense'}</Button>

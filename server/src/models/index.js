@@ -46,6 +46,7 @@ export const Account = define('Account', {
   openingPaise: paise(),
   creditLimitPaise: { type: Number, default: null },
   upiId: { type: String, default: null },
+  otherUpiIds: { type: [String], default: [] },
   archived: { type: Boolean, default: false },
   ...idempotent
 }, [[{ userId: 1, archived: 1 }], idempotencyIndex])
@@ -79,6 +80,7 @@ export const Transaction = define('Transaction', {
   merchant: { type: String, default: '' },
   note: { type: String, default: '' },
   method: { type: String, enum: ['upi', 'card', 'cash', 'bank', 'other'], default: 'other' },
+  upiId: { type: String, default: null },
   refundOfId: { type: ObjectId, default: null },
   occurrenceId: { type: ObjectId, default: null },
   sharedPaise: paise({ min: 0, required: false, default: 0 }),

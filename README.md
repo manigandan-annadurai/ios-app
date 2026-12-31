@@ -110,6 +110,8 @@ Each page has its own top bar with its icon, name, one line from your records (s
 - Transactions can be shown as a list or as a month. Each day carries what you spent, net of refunds and of other people's shares, so the month adds up to the same figure as Overview. A stronger shade means more spent, and an arrow marks money in.
 - Choosing a day lists its transactions, or offers to add one for that date. Export then saves the month on screen.
 
+**In accounts:** the payday panel on Overview lists what each bank and cash holds, beside the figure or under it when there is no room. These are whole balances, so together they can be more than "Available until payday", which has bills and goals taken off.
+
 **Bills until payday**
 
 - Bills & debt starts with a line from today to payday. It begins with the cash you hold after goals, takes off each unpaid bill in order, late ones first, and ends with the figure on Overview. A bill charged to a card is shown but counted through that card's statement.
@@ -146,7 +148,9 @@ In a browser preview, open `/?link=ledgerly://add`.
 
 Scan & Pay on Overview reads a UPI QR code with the camera, takes the amount and category, and opens Google Pay with the details filled in. You approve the payment in Google Pay. The app cannot rely on an answer from it, so it then asks whether the payment went through and saves an expense only if you say yes. The question waits on the phone until it is answered, and the shortcut above is ignored while it waits.
 
-**Transfer with Google Pay** on Accounts moves money between your own banks the same way, and appears once you have two bank accounts. It asks for the receiving bank's UPI ID once and remembers it. A yes saves a transfer, which is not spending. Google Pay has no public link to its own self transfer screen, so this is a payment to your own UPI ID, and you choose the paying bank in Google Pay.
+**UPI IDs for each bank:** a bank account can hold up to 10 UPI IDs (Accounts > the bank > Edit). Scan & Pay lists each one under "Paid from" and starts with the one last used at that shop. With more than one choice, a reminder of the bank and UPI ID to pick appears just before Google Pay opens. The UPI link has no field for the payer's bank, so MG Wallet cannot select it for you, and your own UPI IDs are never put in the link. If you picked another bank there, "Did it go through?" lets you correct it before saving. The first UPI ID is the main one and receives your own transfers.
+
+**Transfer with Google Pay** on Accounts moves money between your own banks the same way, and appears once you have two bank accounts. It uses the receiving bank's main UPI ID, or asks for one and remembers it. A yes saves a transfer, which is not spending. Google Pay has no public link to its own self transfer screen, so this is a payment to your own UPI ID, and you choose the paying bank in Google Pay.
 
 The app cannot confirm a payment, and Google Pay may refuse some codes opened this way. Only `upi://pay` codes are read. Automatic payment (mandate) codes and older card network codes are refused with a message. In a browser preview, open `/?code=` followed by the encoded text of a code.
 

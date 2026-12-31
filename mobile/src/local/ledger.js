@@ -5,6 +5,7 @@ import { addMonths, dateInMonth, localDate, monthOf, toInstant } from '@domain/d
 import { isLiquid } from '@domain/ledger.js'
 import { assertSafe, formatInr } from '@domain/money.js'
 import { describeOwed, paybackProblem, sharedTotal, sharesProblem } from '@domain/sharing.js'
+import { paidWithUpi } from '@domain/upi.js'
 import { describeAccounts, describeDefaults, describeStatement } from '@domain/views.js'
 import { conflict, invalid, notFound } from '@server/http/errors.js'
 import { newId } from './database.js'
@@ -70,7 +71,7 @@ export async function currentStatements(db) {
   return rows.map(({ repaid, ...s }) => describeStatement(s, repaid))
 }
 export async function listAccounts(db) {
-  const accounts = await db.all('SELECT id, name, type, openingPaise, creditLimitPaise, upiId, archived, createdAt FROM accounts ORDER BY archived, createdAt, id')
+  const accounts = await db.all('SELECT id, name, type, openingPaise, creditLimitPaise, upiId, otherUpiIds, archived, createdAt FROM accounts ORDER BY archived, createdAt, id')
   const effects = toMap(await db.all('SELECT accountId, SUM(deltaPaise) AS total FROM effects GROUP BY accountId'))
   const reserved = toMap(await db.all(`SELECT accountId, SUM(CASE kind WHEN 'contribution' THEN amountPaise ELSE -amountPaise END) AS total FROM goal_entries GROUP BY accountId`))
   return describeAccounts({ accounts, effects, reserved, statements: await currentStatements(db) })
@@ -165,7 +166,7 @@ async function resolve(db, input, existing) {
   }
   const previous = existing?.shares ?? []
   if (shares.length || previous.length) stopOn(sharesProblem({ shares, previous, amountPaise: input.amountPaise, refundedPaise: existing?.refundedPaise, paidOf: previous.length ? await paidBack(db, 'shareOfId = ?', existing.id) : undefined }))
-  return { ...fields, occurredAt: occurredAt.toISOString(), localDate: day, sharedPaise: sharedTotal(shares), shares: shares.map(s => ({ ...s, id: s.id ?? newId() })) }
+  return { ...fields, upiId: paidWithUpi(input, existing), occurredAt: occurredAt.toISOString(), localDate: day, sharedPaise: sharedTotal(shares), shares: shares.map(s => ({ ...s, id: s.id ?? newId() })) }
 }
 export const createTransaction = (db, input, key, extraInput = {}) => createOnce(db, 'transactions', key, { ...input, ...extraInput }, async extra =>
   db.insert('transactions', { ...await resolve(db, input), ...extraInput, ...extra, createdAt: clock.now().toISOString() }))
@@ -233,7 +234,7 @@ export async function exportTransactions(db, filters) {
   return { name: `transactions-${await today(db)}.csv`, type: 'text/csv', text: '\uFEFF' + TRANSACTION_HEADER + rows.map(t => transactionRow(t, nameOf, timezone)).join('') }
 }
 export const exportBook = async (db, filters) => ({ name: `transactions-${await today(db)}.xlsx`, type: XLSX_TYPE, bytes: transactionBook(await exportRows(db, filters)) })
-export const entryDefaults = async db => describeDefaults(await db.all(`SELECT accountId, categoryId, method, merchant FROM transactions WHERE type = 'expense' ORDER BY createdAt DESC, id DESC LIMIT 500`))
+export const entryDefaults = async db => describeDefaults(await db.all(`SELECT accountId, categoryId, method, merchant, upiId FROM transactions WHERE type = 'expense' ORDER BY createdAt DESC, id DESC LIMIT 500`))
 export async function loadOwed(db) {
   const expenses = await db.all('SELECT id, shares, merchant, categoryId, localDate FROM transactions WHERE sharedPaise > 0 ORDER BY localDate, id')
   return describeOwed({ expenses, paidOf: await paidBack(db) })

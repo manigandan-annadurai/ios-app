@@ -4,6 +4,7 @@ import { localDate, toInstant } from '../domain/dates.js'
 import { effectsFor, isLiquid } from '../domain/ledger.js'
 import { formatInr } from '../domain/money.js'
 import { describeOwed, paybackProblem, sharedTotal, sharesProblem } from '../domain/sharing.js'
+import { paidWithUpi } from '../domain/upi.js'
 import { describeDefaults } from '../domain/views.js'
 import { conflict, invalid, notFound } from '../http/errors.js'
 import { Account, Category, Occurrence, Transaction } from '../models/index.js'
@@ -75,7 +76,7 @@ async function resolve(user, input, existing) {
     stopOn(sharesProblem({ shares, previous, amountPaise: input.amountPaise, refundedPaise: existing?.refundedPaise, paidOf: previous.length ? await paidBack(userId, { shareOfId: existing._id }) : undefined }))
   }
   return {
-    ...fields, occurredAt, localDate: date, effects: effectsFor(input), sharedPaise: sharedTotal(shares),
+    ...fields, upiId: paidWithUpi(input, existing), occurredAt, localDate: date, effects: effectsFor(input), sharedPaise: sharedTotal(shares),
     shares: shares.map(({ id, ...s }) => ({ _id: id ? oid(id) : new mongoose.Types.ObjectId(), ...s }))
   }
 }
@@ -154,7 +155,7 @@ export async function listTransactions(userId, { page, limit, ...filters }) {
 export const exportCursor = async (userId, filters) => Transaction.find(await matchFor(userId, filters)).sort(ORDER).lean().cursor()
 
 export async function entryDefaults(userId) {
-  const recent = await Transaction.find({ userId, type: 'expense' }).sort({ createdAt: -1 }).limit(500).select('accountId categoryId method merchant').lean()
+  const recent = await Transaction.find({ userId, type: 'expense' }).sort({ createdAt: -1 }).limit(500).select('accountId categoryId method merchant upiId').lean()
   return describeDefaults(recent)
 }
 export async function loadOwed(userId) {

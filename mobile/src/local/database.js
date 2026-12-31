@@ -3,11 +3,12 @@ import { DEFAULT_CATEGORIES, categoryKey } from '@domain/categories.js'
 import { MIGRATIONS } from './schema.js'
 
 const BOOLEANS = ['archived', 'adjusted', 'skipped', 'hideAmounts', 'largeAmounts', 'hasReceipt']
+export const LISTS = ['shares', 'otherUpiIds']
 const INTERNAL = ['idempotencyKey', 'nameKey']
 const clean = row => {
   for (const key of BOOLEANS) if (key in row) row[key] = Boolean(row[key])
   for (const key of INTERNAL) delete row[key]
-  if (typeof row.shares === 'string') row.shares = JSON.parse(row.shares)
+  for (const key of LISTS) if (typeof row[key] === 'string') row[key] = JSON.parse(row[key])
   return row
 }
 const bind = values => values.map(v => v === undefined ? null : Array.isArray(v) ? JSON.stringify(v) : typeof v === 'boolean' ? Number(v) : v)

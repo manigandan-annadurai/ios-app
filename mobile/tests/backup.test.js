@@ -21,7 +21,7 @@ async function used() {
   const go = (method, path, body) => request(phone, method, path, { body })
   const date = (await go('GET', '/overview')).position.today ?? new Date().toISOString().slice(0, 10)
   await go('PATCH', '/me', { name: 'Priya', paydayDay: 1, hideAmounts: true })
-  const bank = await go('POST', '/accounts', { name: 'Bank', type: 'savings', openingPaise: 5_000_000 })
+  const bank = await go('POST', '/accounts', { name: 'Bank', type: 'savings', openingPaise: 5_000_000, upiId: 'priya@okbank', otherUpiIds: ['priya.home@okaxis'] })
   const card = await go('POST', '/accounts', { name: 'Card', type: 'credit', openingPaise: 0, creditLimitPaise: 9_000_000 })
   const dining = (await go('GET', '/categories')).find(c => c.name === 'Dining')
   const spend = (merchant, more = {}) => go('POST', '/transactions', { type: 'expense', amountPaise: 12_000, date, accountId: bank.id, categoryId: dining.id, method: 'upi', merchant, ...more })
@@ -68,7 +68,7 @@ test('a wrong, newer or damaged file changes nothing', async () => {
     'negative amount': [change(b => { b.data.transactions[5].amountPaise = -5 }), /damaged/], 'same id twice': [change(b => { b.data.goals.push(b.data.goals[0]); b.counts.goals++ }), /damaged/],
     'unknown column': [change(b => { for (const g of b.data.goals) g['x) VALUES (1); --'] = 1 }), /damaged/], 'missing column': [change(b => { for (const t of b.data.transactions) delete t.shares }), /damaged/],
     'script as a photo': [change(b => { b.data.receipts[0].image = 'data:image/svg+xml;base64,AAAA' }), /damaged/], 'photo without its expense': [change(b => { b.data.receipts[0].transactionId = 'f'.repeat(24) }), /damaged/],
-    'broken split': [change(b => { b.data.transactions[0].shares = 'x' }), /damaged/], 'empty name': [change(b => { b.data.accounts[0].name = null }), /damaged/], 'row is null': [change(b => { b.data.goals[0] = null }), /damaged/]
+    'broken split': [change(b => { b.data.transactions[0].shares = 'x' }), /damaged/], 'broken UPI IDs': [change(b => { b.data.accounts[0].otherUpiIds = '{' }), /damaged/], 'empty name': [change(b => { b.data.accounts[0].name = null }), /damaged/], 'row is null': [change(b => { b.data.goals[0] = null }), /damaged/]
   }
   for (const [name, [file, message]] of Object.entries(files)) {
     await assert.rejects(restore(phone, file), err => err.status === 422 && message.test(err.message), name)
@@ -95,6 +95,19 @@ test('a backup from version 1.17, before goal pictures, can still be restored', 
   await restore(next, JSON.stringify(old))
   assert.ok(old.data.goals.length > 0)
   assert.deepEqual(await records(next), await records(phone))
+})
+test('a backup from version 1.19, before several UPI IDs, can still be restored', async () => {
+  const { phone } = await used()
+  const old = JSON.parse(await backup(phone))
+  old.schema = 5
+  for (const a of old.data.accounts) delete a.otherUpiIds
+  for (const t of old.data.transactions) delete t.upiId
+  const next = await newPhone()
+  await restore(next, JSON.stringify(old))
+  const { accounts, ...rest } = await records(phone)
+  const back = await records(next)
+  assert.deepEqual(back, { ...rest, accounts: accounts.map(a => ({ ...a, otherUpiIds: '[]' })) })
+  assert.equal(back.accounts[0].upiId, 'priya@okbank')
 })
 test('a receipt is kept with its transaction and goes when that goes', async () => {
   const { phone, go, first } = await used()

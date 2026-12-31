@@ -39,4 +39,7 @@ CREATE TABLE receipts (transactionId TEXT PRIMARY KEY REFERENCES transactions(id
 ALTER TABLE goals ADD COLUMN picture TEXT NOT NULL DEFAULT 'target';
 ALTER TABLE goals ADD COLUMN colour INTEGER;
 ALTER TABLE profile ADD COLUMN largeAmounts INTEGER NOT NULL DEFAULT 0;
+`, `
+ALTER TABLE accounts ADD COLUMN otherUpiIds TEXT NOT NULL DEFAULT '[]';
+ALTER TABLE transactions ADD COLUMN upiId TEXT;
 `]

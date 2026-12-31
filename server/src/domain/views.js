@@ -83,6 +83,8 @@ export function describePosition({ today, paydayDay, accounts, obligations, spen
   const cash = new Set(accounts.filter(isLiquid).map(idOf))
   return {
     today, ...summary, payday,
+    // The whole balance of each, with money kept for bills and goals still in it.
+    accounts: accounts.filter(a => isLiquid(a) && !a.archived).map(a => ({ id: idOf(a), name: a.name, type: a.type, balancePaise: a.balancePaise })),
     daily: payday ? dailyAllowance({ availablePaise: summary.availablePaise, daysLeft: daysBetween(today, payday), transactions: spentToday, isCash: id => cash.has(id) }) : null,
     // Shown beside the figure so nothing left out of it is hidden.
     unbilledPaise: sum(accounts.filter(a => a.type === 'credit').map(a => Math.max(0, a.outstandingPaise - (a.statement?.remainingPaise ?? 0)))),
@@ -120,11 +122,11 @@ export function describeDefaults(expenses) {
   const shops = new Map()
   for (const e of expenses) {
     const key = shopKey(e.merchant)
-    if (key && !shops.has(key)) shops.set(key, { key, categoryId: String(e.categoryId), accountId: String(e.accountId), method: e.method })
+    if (key && !shops.has(key)) shops.set(key, { key, categoryId: String(e.categoryId), accountId: String(e.accountId), method: e.method, upiId: e.upiId ?? null })
   }
   const unique = values => [...new Set(values.filter(Boolean).map(String))]
   return {
-    accountId: recent[0] ? String(recent[0].accountId) : null, method: recent[0]?.method ?? 'upi',
+    accountId: recent[0] ? String(recent[0].accountId) : null, method: recent[0]?.method ?? 'upi', upiId: recent[0]?.upiId ?? null,
     categoryIds: unique(recent.map(r => r.categoryId)).slice(0, 6), merchants: unique(recent.map(r => r.merchant)).slice(0, 20), shops: [...shops.values()].slice(0, 200)
   }
 }

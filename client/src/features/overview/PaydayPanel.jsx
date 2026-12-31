@@ -4,10 +4,12 @@ import { Link } from 'react-router'
 import { Money } from '../../components/Money.jsx'
 import { daysBetween, formatDay } from '../../lib/dates.js'
 import { useRolling } from '../../lib/motion.js'
-import { toInput } from '../../lib/money.js'
+import { formatMoney, toInput } from '../../lib/money.js'
+import { useMoney } from '../../lib/session.jsx'
 import { GoalForm } from '../goals/GoalsPage.jsx'
 import { useEntry } from '../transactions/EntryProvider.jsx'
 import { AffordSheet } from './AffordSheet.jsx'
+import { InAccounts } from './InAccounts.jsx'
 
 function Line({ label, paise, sign, strong, note }) {
   return (
@@ -48,6 +50,11 @@ function Today({ p }) {
     </div>
   )
 }
+// Beside the figure when both fit, under it when the amounts are long or the screen is narrow.
+const BESIDE = {
+  short: ['@min-[18.5rem]:grid-cols-[minmax(0,1fr)_8.75rem]', '@min-[18.5rem]:mt-0 @min-[18.5rem]:border-t-0 @min-[18.5rem]:border-l @min-[18.5rem]:pt-0 @min-[18.5rem]:pl-2.5', '@min-[18.5rem]:grid-cols-1'],
+  long: ['@min-[30rem]:grid-cols-[minmax(0,1fr)_12rem]', '@min-[30rem]:mt-0 @min-[30rem]:border-t-0 @min-[30rem]:border-l @min-[30rem]:pt-0 @min-[30rem]:pl-4', '@min-[30rem]:grid-cols-1']
+}
 export function PaydayPanel({ position: p, live }) {
   const [open, setOpen] = useState(false)
   const [sheet, setSheet] = useState(null)
@@ -57,16 +64,25 @@ export function PaydayPanel({ position: p, live }) {
   const ready = p.status === 'ready'
   const headline = useRolling(ready ? p.availablePaise : p.liquidPaise)
   const short = ready && p.availablePaise < 0
+  const { hidden } = useMoney()
+  const length = paise => hidden ? 0 : formatMoney(paise).length
+  const long = length(ready ? p.availablePaise : p.liquidPaise) > 7 || p.accounts.some(a => length(a.balancePaise) > 8)
+  const [columns, beside, single] = BESIDE[long ? 'long' : 'short']
   const days = ready ? daysBetween(p.today, p.payday) : 0
   return (
     <>
     <section aria-labelledby={`${id}-title`} className="on-panel self-start rounded-card bg-linear-135 from-panel to-[#17695a] p-5 text-[#F6F7F3] md:p-7">
+      <div className="@container"><div className={`grid gap-x-3 ${columns}`}>
+      <div className="min-w-0">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 id={`${id}-title`} className="font-semibold">{!ready ? 'Cash balance' : short ? 'Short before payday' : 'Available until payday'}</h2>
         {!live && <span className="rounded-full border border-mint/50 px-2.5 py-0.5 text-[13px] font-semibold text-mint">Live, as of today</span>}
       </div>
       <p className="mt-3 text-[36px] leading-none font-bold tracking-tight text-mint md:text-[40px]" data-testid="available"><Money paise={headline} /></p>
       <p className="mt-3 text-[#d5e4dc]">{ready ? `Next payday is ${formatDay(p.payday)}, ${days === 1 ? 'tomorrow' : `in ${days} days`}.` : <>Set your payday to see what is free after bills. <Link to="/settings" className="font-semibold text-mint underline underline-offset-4">Set payday</Link></>}</p>
+      </div>
+      {p.accounts.length > 0 && <InAccounts accounts={p.accounts} room={long ? 4 : 3} className={`mt-4 border-t border-white/15 pt-3 ${beside}`} listClassName={`grid gap-x-5 gap-y-1 @min-[17rem]:grid-cols-2 ${single}`} />}
+      </div></div>
       {ready && <>
         <div className="mt-5 rounded-card border border-white/12 bg-[#0a2b25]/40 px-4 pt-3.5">
           <Today p={p} />

@@ -305,7 +305,7 @@ test('shops are remembered as they were last recorded', async () => {
   await u.post({ type: 'expense', amountPaise: 100, accountId: bank.id, categoryId: u.cat('Groceries'), merchant: 'Swiggy', method: 'upi' })
   await u.post({ type: 'expense', amountPaise: 100, accountId: cash.id, categoryId: u.cat('Dining'), merchant: ' SWIGGY ', method: 'cash' })
   const { shops } = await u.ok('GET', '/transactions/defaults')
-  assert.deepEqual(shops, [{ key: 'swiggy', categoryId: u.cat('Dining'), accountId: cash.id, method: 'cash' }])
+  assert.deepEqual(shops, [{ key: 'swiggy', categoryId: u.cat('Dining'), accountId: cash.id, method: 'cash', upiId: null }])
 })
 
 test('the weekly summary compares the same days', async () => {
@@ -337,6 +337,22 @@ test('a bank keeps its UPI ID until it is changed on purpose', async () => {
   assert.equal((await u.call('POST', '/accounts', { ...details, name: 'Wallet', type: 'cash', upiId: 'priya@oksbi' })).status, 422)
   await u.ok('PUT', `/accounts/${bank.id}`, { ...details, upiId: null })
   assert.equal(await saved(), null)
+
+  // Several IDs, the main one first. The one paid with stays on the expense and is remembered for the shop.
+  const others = async () => (await u.accounts()).Bank.otherUpiIds
+  assert.deepEqual(await others(), [])
+  await u.ok('PUT', `/accounts/${bank.id}`, { ...details, upiId: 'priya@oksbi', otherUpiIds: ['priya.home@okaxis'] })
+  await u.ok('PUT', `/accounts/${bank.id}`, details)
+  assert.deepEqual([await saved(), await others()], ['priya@oksbi', ['priya.home@okaxis']])
+  for (const bad of [{ upiId: null, otherUpiIds: ['a.b@okaxis'] }, { upiId: 'priya@oksbi', otherUpiIds: ['PRIYA@oksbi'] }, { upiId: 'priya@oksbi', otherUpiIds: ['priya'] }, { upiId: 'priya@oksbi', otherUpiIds: Array.from({ length: 10 }, (_, i) => `priya${i}@oksbi`) }]) assert.equal((await u.call('PUT', `/accounts/${bank.id}`, { ...details, ...bad })).status, 422)
+  const cash = await u.account('Cash', 'cash', R(100))
+  const spent = { type: 'expense', amountPaise: R(10), accountId: bank.id, categoryId: u.cat('Dining'), date: TODAY, merchant: 'Tea', method: 'upi' }
+  const paid = await u.ok('POST', '/transactions', { ...spent, upiId: 'priya.home@okaxis' })
+  assert.equal(paid.upiId, 'priya.home@okaxis')
+  assert.equal((await u.ok('GET', '/transactions/defaults')).shops[0].upiId, 'priya.home@okaxis')
+  assert.equal((await u.ok('PUT', `/transactions/${paid.id}`, { ...spent, note: 'x', version: 1 })).upiId, 'priya.home@okaxis')
+  assert.equal((await u.ok('PUT', `/transactions/${paid.id}`, { ...spent, accountId: cash.id, version: 2 })).upiId, null)
+  assert.deepEqual((await u.overview()).position.accounts.map(a => [a.name, a.type, a.balancePaise]), [['Bank', 'savings', R(100)], ['Cash', 'cash', R(90)]])
 })
 
 test('the month summary compares two finished months and counts only your share', async () => {

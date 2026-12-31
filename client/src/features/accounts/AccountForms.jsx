@@ -9,21 +9,29 @@ import { useToast } from '../../components/Toast.jsx'
 import { api } from '../../lib/api.js'
 import { useApiForm, useSave } from '../../lib/form.js'
 import { rupees, toInput } from '../../lib/money.js'
+import { useAccounts } from '../../lib/queries.js'
 import { useToday } from '../../lib/session.jsx'
+import { upiIdsOf, upiProblem } from '../../lib/upi.js'
+import { UpiIds } from './UpiIds.jsx'
 
 const TYPES = [{ value: 'savings', label: 'Savings' }, { value: 'cash', label: 'Cash' }, { value: 'credit', label: 'Credit card' }]
-const accountSchema = z.object({ name: z.string().trim().min(1, 'Enter a name.').max(60), type: z.string(), openingPaise: rupees({ min: -1e12, message: 'Enter the balance. Use 0 if it is empty.' }), creditLimitPaise: rupees({ optional: true }) })
-  .transform((a, ctx) => {
-    if (a.type !== 'credit') return { ...a, creditLimitPaise: null }
+const accountSchema = others => z.object({ upiIds: z.array(z.string()), upiDraft: z.string().trim(), name: z.string().trim().min(1, 'Enter a name.').max(60), type: z.string(), openingPaise: rupees({ min: -1e12, message: 'Enter the balance. Use 0 if it is empty.' }), creditLimitPaise: rupees({ optional: true }) })
+  .transform(({ upiIds, upiDraft, ...a }, ctx) => {
+    // An ID typed but not yet added is saved too.
+    const problem = a.type === 'savings' && upiDraft && upiProblem(upiDraft, upiIds, others)
+    if (problem) ctx.addIssue({ code: 'custom', path: ['upiDraft'], message: problem })
+    const [upiId = null, ...otherUpiIds] = a.type !== 'savings' ? [] : upiDraft ? [...upiIds, upiDraft] : upiIds
+    if (a.type !== 'credit') return { ...a, creditLimitPaise: null, upiId, otherUpiIds }
     if (!a.creditLimitPaise) ctx.addIssue({ code: 'custom', path: ['creditLimitPaise'], message: 'Enter the credit limit.' })
     return a
   })
 export function AccountForm({ account, onClose, onDeleted }) {
   const toast = useToast()
   const [confirming, setConfirming] = useState(false)
+  const others = (useAccounts().data ?? []).filter(a => a.id !== account?.id)
   const form = useApiForm({
-    schema: accountSchema,
-    defaultValues: { name: account?.name ?? '', type: account?.type ?? 'savings', openingPaise: toInput(account?.openingPaise), creditLimitPaise: toInput(account?.creditLimitPaise) },
+    schema: accountSchema(others),
+    defaultValues: { upiIds: account ? upiIdsOf(account) : [], upiDraft: '', name: account?.name ?? '', type: account?.type ?? 'savings', openingPaise: toInput(account?.openingPaise), creditLimitPaise: toInput(account?.creditLimitPaise) },
     save: (input, key) => account ? api.put(`/accounts/${account.id}`, { ...input, archived: account.archived }) : api.post('/accounts', input, key),
     onDone: () => { toast(account ? 'Account updated' : 'Account added'); onClose() }
   })
@@ -43,6 +51,7 @@ export function AccountForm({ account, onClose, onDeleted }) {
           {account?.type !== 'credit' && <Choices legend="Type" name="account-type" value={type} onChange={v => form.setValue('type', v, { shouldDirty: true })} options={account ? TYPES.slice(0, 2) : TYPES} />}
           <MoneyField form={form} name="openingPaise" label={credit ? 'Amount owed at the start' : 'Opening balance'} hint="As it stood before the transactions you log here. Changing it moves the current balance." />
           {credit && <MoneyField form={form} name="creditLimitPaise" label="Credit limit" />}
+          {type === 'savings' && <UpiIds form={form} others={others} />}
           {account && (
             <div className="border-t pt-5">
               <div className="flex gap-3"><Button look="secondary" pending={archive.isPending} onClick={() => archive.mutate()}>{account.archived ? 'Restore' : 'Archive'}</Button><Button look="danger" icon={Trash2} onClick={() => setConfirming(true)}>Delete</Button></div>

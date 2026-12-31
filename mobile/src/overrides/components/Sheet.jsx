@@ -1,15 +1,20 @@
 import { IonButton, IonButtons, IonContent, IonFooter, IonHeader, IonModal, IonTitle, IonToolbar } from '@ionic/react'
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { Button } from '@app/components/Button.jsx'
 
 // Same contract as the web sheet, shown as a native iOS card that can be swiped away unless there are unsaved changes.
+// modal is a short card. It can also be a number, how much of the screen it takes, and that may change while it is open.
 export function Sheet({ title, onClose, onSubmit, footer, children, dirty, modal, initialFocus }) {
   const ref = useRef(null)
+  const height = typeof modal === 'number' ? modal : modal ? 0.4 : 1
+  const steps = useRef([0, ...typeof modal === 'number' && modal < 1 ? [modal, 1] : [height]])
+  const opened = useRef(false)
+  useEffect(() => { if (opened.current) ref.current?.setCurrentBreakpoint(height) }, [height])
   const Body = onSubmit ? 'form' : 'div'
   return (
-    <IonModal ref={ref} isOpen breakpoints={modal ? [0, 0.4] : [0, 1]} initialBreakpoint={modal ? 0.4 : 1} aria-label={title} onDidDismiss={onClose}
+    <IonModal ref={ref} isOpen breakpoints={steps.current} initialBreakpoint={steps.current[1]} expandToScroll={!modal} aria-label={title} onDidDismiss={onClose}
       canDismiss={async (_data, role) => !dirty || !['gesture', 'backdrop'].includes(role)}
-      onDidPresent={() => ref.current?.querySelector(initialFocus ?? '[data-autofocus]')?.focus({ preventScroll: true })}>
+      onDidPresent={() => { opened.current = true; ref.current?.querySelector(initialFocus ?? '[data-autofocus]')?.focus({ preventScroll: true }) }}>
       <Body className="sheet-form" {...(onSubmit && { noValidate: true, onSubmit })}>
         <IonHeader><IonToolbar><IonTitle>{title}</IonTitle><IonButtons slot="start"><IonButton type="button" onClick={() => ref.current.dismiss(null, 'close')}>{dirty ? 'Cancel' : 'Close'}</IonButton></IonButtons></IonToolbar></IonHeader>
         <IonContent><div className="px-5 py-5">{children}</div></IonContent>
