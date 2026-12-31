@@ -22,14 +22,16 @@ public class MainActivity extends BridgeActivity {
     private AppLock lock;
     private long startedAt; // 0 while the app is not on screen
     private boolean goBack;
+    private boolean closing; // opened only by Skip, so nothing is loaded
     private Runnable bars; // the colours of the bars, as the page last asked for them
 
     @Override
     protected void onCreate(Bundle state) {
         SplashScreen.installSplashScreen(this);
         registerPlugin(LedgerlyPlugin.class);
+        closing = skipped(getIntent());
         super.onCreate(state);
-        if (skipped(getIntent())) { finishAndRemoveTask(); return; }
+        if (closing) { finishAndRemoveTask(); return; }
         EdgeToEdge.enable(this);
         if (bridge == null) return; // no web view on this phone, Capacitor says so on screen
         // The page is blank until it loads. This picture stays on top so nothing blinks.
@@ -44,6 +46,12 @@ public class MainActivity extends BridgeActivity {
         if (asked("showWidget")) showWidget();
         emptyPhotos();
     }
+
+    // Capacitor calls these two while it starts. They take seconds on a slow phone, and Skip needs neither.
+    @Override
+    public void setContentView(int layout) { if (!closing) super.setContentView(layout); }
+    @Override
+    protected void load() { if (!closing) super.load(); }
 
     /** Draws the widget as the Home Screen would, which refuses anything it does not allow. */
     private void showWidget() {

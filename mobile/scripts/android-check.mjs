@@ -116,9 +116,11 @@ await step('a meal reminder can be skipped without opening the app, and added', 
   await remind(); shell('input keyevent KEYCODE_HOME'); await wait(1500)
   await answer(/^skip$/i)
   if (inFront().includes(APP)) throw new Error('Skip opened the app')
-  // Closed, as after a restart of the phone.
-  stop(); shell(`am start -n ${APP}/.MainActivity --es LocalNotificationUserAction skip --ei LocalNotificationId 7`); await wait(4000)
-  if (inFront().includes(APP)) throw new Error('Skip opened the closed app')
+  // Closed, as after a restart of the phone. It closes without loading.
+  const loads = () => log().split('Starting BridgeActivity').length
+  stop(); const before = loads(); shell(`am start -n ${APP}/.MainActivity --es LocalNotificationUserAction skip --ei LocalNotificationId 7`); await wait(4000)
+  await until('the closed app to close again after Skip', () => !inFront().includes(APP), 10)
+  if (loads() !== before) throw new Error('Skip loaded the closed app')
   start(); await wait(8000); await remind()
   await answer(/^skip$/i)
   if (!inFront().includes(APP)) throw new Error('Skip closed the app while it was in use')
