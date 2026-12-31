@@ -9,6 +9,11 @@ on:
         type: choice
         options: [both, android, iphone]
         default: both
+      mac:
+        description: Which Mac builds the iPhone app. The standard one, macos-26, can have a shorter queue.
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
 permissions:
   contents: read
 defaults:
@@ -79,7 +84,7 @@ jobs:
           retention-days: 3
   iphone:
     if: inputs.phones != 'android'
-    runs-on: xcode-27
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
@@ -92,7 +97,7 @@ jobs:
       - run: npm run sync -w online
       - name: Build for iPhone
         working-directory: online/ios/App
-        run: xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/device" CODE_SIGNING_ALLOWED=NO -quiet build
+        run: xcodebuild -version && xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/device" CODE_SIGNING_ALLOWED=NO -quiet build
       - name: Package
         run: |
           mkdir -p "$RUNNER_TEMP/ipa/Payload"
