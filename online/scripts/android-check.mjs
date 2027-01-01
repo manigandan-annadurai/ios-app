@@ -40,6 +40,12 @@ async function part(name) {
   if (!said.startsWith('ok')) throw new Error(said)
   return said
 }
+// Encrypted bytes look random: about 37% of them happen to be ordinary characters. In readable text nearly all are.
+function readable(value) {
+  const bytes = Buffer.from(value, 'base64'), plain = bytes.filter(b => b >= 32 && b < 127).length / bytes.length
+  if (/access_token|refresh_token|example\.com/.test(value + bytes.toString('latin1'))) return 'it holds known words'
+  return bytes.length < 28 || plain > 0.6 ? `${Math.round(plain * 100)}% of it is ordinary text` : ''
+}
 const vault = () => shell(`run-as ${APP} cat shared_prefs/vault.xml`)
 
 // A slow computer makes parts of Android itself too slow, and their messages would cover the app.
@@ -60,8 +66,10 @@ await step('after a restart the person is still signed in', async () => {
   return said
 })
 await step('the kept sign-in is encrypted', () => {
-  const text = vault()
-  if (!text.includes('name="sign-in"') || /access_token|example\.com|eyJ/.test(text)) throw new Error('It can be read')
+  const text = vault(), kept = [...text.matchAll(/<string name="([^"]+)">([^<]+)</g)]
+  if (!kept.some(([, name]) => name === 'sign-in')) throw new Error('No sign-in was kept')
+  for (const [, name, value] of kept) { const fault = readable(value); if (fault) throw new Error(`"${name}" can be read: ${fault}`) }
+  return `${kept.length} kept`
 })
 await step('Scan & Pay asks for the camera, shows it, and closes with Back', async () => {
   await tap(/Scan (&amp;|&) Pay/)
