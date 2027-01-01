@@ -9,7 +9,7 @@ import { useAccounts } from '../../lib/queries.js'
 import { useEntry } from '../transactions/EntryProvider.jsx'
 import { AccountForm } from './AccountForms.jsx'
 import { CreditUse, StatementFacts } from './CardFacts.jsx'
-import { SelfTransfer } from './SelfTransfer.jsx'
+import { AddMoney, SelfTransfer } from './SelfTransfer.jsx'
 
 const total = (rows, key) => rows.reduce((n, a) => n + a[key], 0)
 export function AccountsPage() {
@@ -35,7 +35,7 @@ export function AccountsPage() {
                       <Icon className="size-5 shrink-0 text-brand" strokeWidth={1.8} aria-hidden="true" />
                       <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{a.name}</span><span className="block text-sm text-muted">{a.type === 'cash' ? 'Cash' : 'Savings'}{a.reservedPaise > 0 && <>, <Money paise={a.reservedPaise} /> reserved for goals</>}</span></span>
                       <span className="text-right"><Money paise={a.balancePaise} className={`text-lg font-bold ${a.balancePaise < 0 ? 'text-danger' : ''}`} />{a.freePaise < 0 && a.reservedPaise > 0 && <span className="mt-1 block"><Badge tone="warn">Below reserved amount</Badge></span>}</span>
-                    </Link></li>
+                    </Link><AddMoney account={a} /></li>
                   )
                 })}</ul>
                 <p className="flex justify-between border-t-2 border-ink/70 py-3 font-bold"><span>Total</span><Money paise={total(liquid, 'balancePaise')} /></p>

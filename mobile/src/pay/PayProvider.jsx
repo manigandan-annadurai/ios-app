@@ -70,7 +70,8 @@ export function PayProvider({ children }) {
       setStep(text ? readUpiCode(text) : null)
     } catch (err) { setStep({ problem: err.message }) }
   }
-  const transfer = () => { setLater(false); if (!payment) setStep({ transfer: true }) }
+  // to: the bank that receives the money, when the person has already chosen it
+  const transfer = to => { setLater(false); if (!payment) setStep({ transfer: true, to }) }
   const close = () => setStep(null)
   return (
     <PayContext value={{ scan, transfer }}>
@@ -81,7 +82,7 @@ export function PayProvider({ children }) {
           <div className="mt-6 flex gap-3"><Button look="secondary" className="flex-1" onClick={close}>Close</Button><Button className="flex-1" onClick={() => { close(); scan() }}>Scan again</Button></div>
         </Sheet>
       )}
-      {step?.transfer && <TransferSheet onClose={close} />}
+      {step?.transfer && <TransferSheet to={step.to} onClose={close} />}
       {step?.payee && <PaySheet payee={step.payee} onClose={close} />}
       {payment && !later && !step && <Outcome key={payment.key} payment={payment} onLater={() => setLater(true)} />}
     </PayContext>

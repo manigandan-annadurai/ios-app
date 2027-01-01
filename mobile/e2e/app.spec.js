@@ -555,8 +555,14 @@ test('transfer between two banks with Google Pay', async ({ page }) => {
   let view = await more(page, 'Accounts')
   const start = () => shown(page).getByRole('button', { name: 'Transfer with Google Pay' })
   await expect(start()).toHaveCount(0)
+  // With one bank there is nowhere to take the money from, and it says so.
+  await view.getByRole('button', { name: 'Add money to Savings account' }).click()
+  let d = await dialog(page, 'Add money')
+  await expect(d.getByText('Add your other bank under Accounts first.')).toBeVisible()
+  await d.getByRole('button', { name: 'Close' }).click()
+  await closed(page)
   await view.getByRole('button', { name: 'Add account' }).click()
-  let d = await dialog(page, 'Add account')
+  d = await dialog(page, 'Add account')
   await d.getByLabel('Account name').fill('SBI')
   await d.getByLabel('Opening balance').fill('1000')
   await d.getByRole('button', { name: 'Add account' }).click()
@@ -596,6 +602,27 @@ test('transfer between two banks with Google Pay', async ({ page }) => {
   await expect(d.getByText('SBI already uses this UPI ID. Each bank needs its own.')).toBeVisible()
   await d.getByRole('button', { name: 'Cancel' }).click()
   await closed(page)
+
+  // Each bank has its own button, which has already chosen it as the receiver. Cash has none.
+  await expect(shown(page).getByRole('button', { name: /^Add money to/ })).toHaveCount(2)
+  for (const [to, from, upi] of [['Savings account', 'SBI', ''], ['SBI', 'Savings account', 'priya@oksbi']]) {
+    await shown(page).getByRole('button', { name: `Add money to ${to}` }).click()
+    d = await dialog(page, 'Add money')
+    await expect(d.getByLabel('To', { exact: true }).locator('option:checked')).toHaveText(to)
+    await expect(d.getByLabel('From').locator('option:checked')).toHaveText(from)
+    await expect(d.getByLabel(`UPI ID of ${to}`)).toHaveValue(upi)
+    if (to === 'SBI') break
+    await d.getByRole('button', { name: 'Close' }).click()
+    await closed(page)
+  }
+  await d.locator('#transfer-amount').fill('20')
+  await page.screenshot({ path: '../test-results/shots-ios/add-money.png' })
+  await d.getByRole('button', { name: 'Open Google Pay' }).click()
+  d = await dialog(page, 'Did it go through?')
+  await expect(d.getByText('₹20 from Savings account to SBI')).toBeVisible()
+  await d.getByRole('button', { name: 'Yes, save the transfer' }).click()
+  await closed(page)
+  await expect(shown(page).getByRole('link', { name: /SBI/ })).toContainText('₹1,520')
   view = await tab(page, 'Overview')
   await expect(view.getByTestId('available')).toHaveText('₹51,000')
   expect(problems).toEqual([])

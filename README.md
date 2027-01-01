@@ -150,6 +150,8 @@ Scan & Pay on Overview reads a UPI QR code with the camera, takes the amount and
 
 **UPI IDs for each bank:** a bank account can hold up to 10 UPI IDs (Accounts > the bank > Edit). Scan & Pay lists each one under "Paid from" and starts with the one last used at that shop. With more than one choice, a reminder of the bank and UPI ID to pick appears just before Google Pay opens. The UPI link has no field for the payer's bank, so MG Wallet cannot select it for you, and your own UPI IDs are never put in the link. If you picked another bank there, "Did it go through?" lets you correct it before saving. The first UPI ID is the main one and receives your own transfers.
 
+**Add money**, under each bank on Accounts, opens the same form with that bank already chosen as the receiver. Google Pay can only send, so the money comes from another bank of yours.
+
 **Transfer with Google Pay** on Accounts moves money between your own banks the same way, and appears once you have two bank accounts. It uses the receiving bank's main UPI ID, or asks for one and remembers it. A yes saves a transfer, which is not spending. Google Pay has no public link to its own self transfer screen, so this is a payment to your own UPI ID, and you choose the paying bank in Google Pay.
 
 The app cannot confirm a payment, and Google Pay may refuse some codes opened this way. Only `upi://pay` codes are read. Automatic payment (mandate) codes and older card network codes are refused with a message. In a browser preview, open `/?code=` followed by the encoded text of a code.

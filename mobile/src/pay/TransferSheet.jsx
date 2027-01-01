@@ -18,21 +18,24 @@ import { isUpiId, sameUpi, upiIdsOf } from '@app/lib/upi.js'
 import { startPayment } from './start.js'
 import { selfTransferQuery } from './upi.js'
 
-const TITLE = 'Self transfer'
 const has = (account, upiId) => upiIdsOf(account).some(id => sameUpi(id, upiId))
 
-export function TransferSheet({ onClose }) {
+export function TransferSheet({ to, onClose }) {
+  const title = to ? 'Add money' : 'Self transfer'
   const query = useAccounts()
   const banks = query.data?.filter(a => a.type === 'savings' && !a.archived)
-  if (!banks) return <Sheet title={TITLE} onClose={onClose}><Loaded query={query}>{() => null}</Loaded></Sheet>
-  if (banks.length < 2) return <Sheet title={TITLE} onClose={onClose}><p>Add at least two bank accounts first.</p></Sheet>
-  return <TransferForm banks={banks} onClose={onClose} />
+  if (!banks) return <Sheet title={title} onClose={onClose}><Loaded query={query}>{() => null}</Loaded></Sheet>
+  if (banks.length < 2) return <Sheet title={title} onClose={onClose}><p>Google Pay moves money from one of your banks to another. Add your other bank under Accounts first.</p></Sheet>
+  return <TransferForm title={title} banks={banks} start={to} onClose={onClose} />
 }
-function TransferForm({ banks, onClose }) {
+function TransferForm({ title, banks, start, onClose }) {
   const today = useToday()
   const { user } = useSession()
   const [keypad, setKeypad] = useState(true)
   const bank = id => banks.find(a => a.id === id)
+  const receiver = bank(start) ?? banks[1]
+  // The money most likely comes from the bank that holds the most.
+  const sender = start ? banks.filter(a => a !== receiver).reduce((most, a) => a.balancePaise > most.balancePaise ? a : most) : banks[0]
   const form = useApiForm({
     schema: z.object({ amountPaise: rupees(), accountId: z.string(), toAccountId: z.string(), upiId: z.string().trim().min(1, 'Enter the UPI ID of the bank that receives the money.').refine(isUpiId, 'Enter a UPI ID such as name@okbank.') })
       .superRefine((t, ctx) => {
@@ -41,7 +44,7 @@ function TransferForm({ banks, onClose }) {
         const other = banks.find(a => a.id !== t.toAccountId && has(a, t.upiId))
         if (other) ctx.addIssue({ code: 'custom', path: ['upiId'], message: `${other.name} already uses this UPI ID. Each bank needs its own.` })
       }),
-    defaultValues: { amountPaise: '', accountId: banks[0].id, toAccountId: banks[1].id, upiId: banks[1].upiId ?? '' },
+    defaultValues: { amountPaise: '', accountId: sender.id, toAccountId: receiver.id, upiId: receiver.upiId ?? '' },
     save: async ({ upiId, ...move }, key) => {
       const to = bank(move.toAccountId)
       if (!has(to, upiId)) await api.put(`/accounts/${to.id}`, { name: to.name, type: to.type, openingPaise: to.openingPaise, creditLimitPaise: null, archived: false, upiId })
@@ -54,7 +57,7 @@ function TransferForm({ banks, onClose }) {
   // Picking the same bank on one side moves the other side away from it.
   const other = id => banks.find(a => a.id !== id).id
   return (
-    <Sheet title={TITLE} onClose={onClose} onSubmit={form.submit} dirty={form.dirty} initialFocus="[name=amountPaise]" footer={<Button type="submit" className="flex-1" pending={form.pending}>Open Google Pay</Button>}>
+    <Sheet title={title} onClose={onClose} onSubmit={form.submit} dirty={form.dirty} initialFocus="[name=amountPaise]" footer={<Button type="submit" className="flex-1" pending={form.pending}>Open Google Pay</Button>}>
       <div className="space-y-5">
         <AmountField form={form} id="transfer-amount" tone="move" keypad={keypad} onFocus={() => setKeypad(true)} />
         <FormError form={form} />

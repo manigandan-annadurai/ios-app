@@ -84,11 +84,13 @@ await step('without internet it says so, and goes on when internet is back', asy
   try { start(); await see(/You are offline/); await wait(1000); picture('offline') } finally { shell('cmd connectivity airplane-mode disable') }
   await see(/50,000/, 90)
 })
+// Android also lists alarms that were removed, in a history. The ones still waiting are written as "#3: Alarm{...}".
+const alarms = () => shell('dumpsys alarm').split('\n').filter(l => /#\d+: Alarm\{/.test(l) && l.includes(APP))
 const kept = name => shell(`run-as ${APP} cat shared_prefs/${name}.xml`)
 await step('a reminder waits without asking for exact alarms', async () => {
   shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`)
   stop(); start(); await see(/50,000/)
-  await until('a planned alarm', () => shell('dumpsys alarm').includes('TimedNotificationPublisher'))
+  await until('a planned alarm', () => alarms().length)
   if (!inFront()) throw new Error('Another screen opened over the app')
 })
 await step('the widget has its figures and can be drawn', async () => {
@@ -98,6 +100,7 @@ await step('the widget has its figures and can be drawn', async () => {
   return figures.replaceAll('&quot;', '"')
 })
 await step('the widget button opens the form', async () => {
+  stop()
   shell(`am start -W -a android.intent.action.VIEW -d 'semippom://add?note=Lunch' ${APP}`)
   await see(/Add transaction/); await see(/Save expense/); await wait(1500); picture('add')
   back(); await see(/50,000/)
@@ -129,7 +132,7 @@ await step('the person is deleted, and nothing stays on the phone', async () => 
   if (/name="/.test(vault())) throw new Error('The vault is not empty')
   await until('the widget and the settings to be empty', () => !/name="(widget|preferences)"/.test(kept('phone')), 20)
   if (/name="appLock" value="true"/.test(kept('phone'))) throw new Error('The lock stayed on')
-  await until('no planned reminders', () => !shell('dumpsys alarm').split('Alarm Stats')[0].includes('TimedNotificationPublisher'), 20)
+  await until('no planned reminders', () => !alarms().length, 20).catch(err => { throw new Error(`${err.message}. Left: ${alarms().join(' ')}`) })
   return said
 })
 await step('the released app installs, starts and ignores the checks', async () => {
