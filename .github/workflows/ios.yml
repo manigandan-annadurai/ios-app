@@ -8,11 +8,16 @@ on:
         description: Also start the app on a simulated iPhone and take a screenshot
         type: boolean
         default: true
+      mac:
+        description: Which Mac builds it. The standard one, macos-26, can have a shorter queue.
+        type: choice
+        options: [xcode-27, macos-26]
+        default: xcode-27
 permissions:
   contents: read
 jobs:
   build:
-    runs-on: xcode-27
+    runs-on: ${{ inputs.mac }}
     timeout-minutes: 40
     defaults:
       run:
