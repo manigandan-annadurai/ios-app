@@ -5,6 +5,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { after, before, test } from 'node:test'
 import { openCloud } from './cloud.js'
 const { financeSuite, R, TODAY, userHelpers } = await import('../../server/tests/finance-suite.js')
+const { createHandler } = await import('../server/handler.js')
 const { createFiles } = await import('../server/files.js')
 const { openDatabase } = await import('../../mobile/src/local/database.js')
 const { clock } = await import('../../mobile/src/local/ledger.js')
@@ -155,6 +156,17 @@ test('going around the function does not open the photos of others', async () =>
   assert.deepEqual([await cloud.files.get(name, who(arun)), (await cloud.files.get(name, who(priya)))?.length], [null, 2])
   await cloud.sql`delete from auth.sessions where id = ${priya.claims.session_id}`
   assert.equal(await cloud.files.get(name, who(priya)), null, 'signed out on all devices')
+})
+test('photos do not wait for pages that are loading, and a long wait says so', async t => {
+  t.mock.method(console, 'error', () => {})
+  const locks = []
+  const begin = work => work(async text => { if (/pg_advisory/.test(text)) { locks.push(/_shared/.test(text)); throw Object.assign(new Error('x'), { code: '57014' }) } return [{ yes: 1 }] })
+  const handler = createHandler({ verify: async () => ({ sub: 'a', session_id: 'b', role: 'authenticated' }), begin, files: {} })
+  for (const [method, path] of [['DELETE', '/receipts'], ['PUT', `/transactions/${'a'.repeat(24)}/receipt`], ['DELETE', `/transactions/${'a'.repeat(24)}`]]) {
+    const answer = await handler(new Request(`http://localhost${path}`, { method, headers: { Authorization: 'Bearer x' }, body: method === 'PUT' ? JSON.stringify({ image: jpeg(1) }) : undefined }))
+    assert.deepEqual([answer.status, (await answer.json()).error.code], [503, 'busy'])
+  }
+  assert.deepEqual(locks, [true, true, false])
 })
 test('the calls to Supabase Storage', async () => {
   const seen = []

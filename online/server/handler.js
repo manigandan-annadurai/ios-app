@@ -28,12 +28,13 @@ export const createHandler = ({ verify, begin, files }) => async req => {
       try { body = text ? JSON.parse(text) : undefined } catch { return problem(400, 'bad_json', 'The request is not valid JSON.') }
     }
     const key = req.headers.get('Idempotency-Key')?.slice(0, 100) || undefined
-    const inLedger = async work => {
-      const { signedOut, result } = await begin(query => asPerson(query, claims, { writes: req.method !== 'GET' }, work))
+    const inLedger = async (work, writes = req.method !== 'GET') => {
+      const { signedOut, result } = await begin(query => asPerson(query, claims, { writes }, work))
       if (signedOut) throw new AppError(...SIGNED_OUT)
       return result
     }
-    const photo = { method: req.method, path, body, owner: claims.sub, who: { token, apikey: req.headers.get('apikey') }, files, inLedger }
+    // Photos only look at the records and never change them, so they do not have to wait for pages that are still loading.
+    const photo = { method: req.method, path, body, owner: claims.sub, who: { token, apikey: req.headers.get('apikey') }, files, inLedger: work => inLedger(work, false) }
     let result = await answerReceipt(photo)
     if (result === undefined) {
       result = await inLedger(db => answer(db, req.method, path + url.search, { body, key }))
@@ -49,6 +50,7 @@ export const createHandler = ({ verify, begin, files }) => async req => {
     if (err.status) return problem(err.status, err.code, err.message, err.fields)
     // Name, code and place only. A message from the database can hold what someone typed.
     console.error('Unhandled error', err?.name, err?.code, String(err?.stack).split('\n').find(line => line.includes('at ')))
+    if (err?.code === '57014') return problem(503, 'busy', 'The server is busy. Try again.') // it waited too long for other work of the same person
     return problem(500, 'internal', 'Something went wrong on our side. Try again.')
   }
 }
