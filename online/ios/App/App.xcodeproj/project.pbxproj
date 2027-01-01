@@ -19,7 +19,36 @@
 		9575E849302683D7004C1ED7 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9575E848302683D5004C1ED7 /* SceneDelegate.swift */; };
 		1ED6E20230B0000000000002 /* ScannerController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED6E21230B0000000000002 /* ScannerController.swift */; };
 		1ED6E20230B0000000000001 /* PhonePlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED6E21230B0000000000001 /* PhonePlugin.swift */; };
+		1ED6E20130B0000000000001 /* AppLock.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED6E21130B0000000000001 /* AppLock.swift */; };
+		1ED6E20330B0000000000001 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED6E21330B0000000000001 /* WidgetStore.swift */; };
+		1ED6E20430B0000000000001 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED6E21330B0000000000001 /* WidgetStore.swift */; };
+		1ED6E20530B0000000000001 /* SemippomWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ED6E21430B0000000000001 /* SemippomWidget.swift */; };
+		1ED6E20630B0000000000001 /* SemippomWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 1ED6E21530B0000000000001 /* SemippomWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		1ED6E22030B0000000000001 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 504EC2FC1FED79650016851F /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 1ED6E23030B0000000000001;
+			remoteInfo = SemippomWidget;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		1ED6E22130B0000000000001 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				1ED6E20630B0000000000001 /* SemippomWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		2FAD9762203C412B000D30F8 /* config.xml */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = config.xml; sourceTree = "<group>"; };
@@ -35,6 +64,12 @@
 		9575E848302683D5004C1ED7 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
 		1ED6E21230B0000000000002 /* ScannerController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ScannerController.swift; path = ../../../mobile/ios/App/App/ScannerController.swift; sourceTree = SOURCE_ROOT; };
 		1ED6E21230B0000000000001 /* PhonePlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhonePlugin.swift; sourceTree = "<group>"; };
+		1ED6E21130B0000000000001 /* AppLock.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLock.swift; sourceTree = "<group>"; };
+		1ED6E21330B0000000000001 /* WidgetStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetStore.swift; sourceTree = "<group>"; };
+		1ED6E21430B0000000000001 /* SemippomWidget.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SemippomWidget.swift; sourceTree = "<group>"; };
+		1ED6E21530B0000000000001 /* SemippomWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SemippomWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		1ED6E21630B0000000000001 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		1ED6E21730B0000000000001 /* Semippom.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Semippom.entitlements; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -46,6 +81,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		1ED6E22230B0000000000001 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -53,6 +95,8 @@
 			isa = PBXGroup;
 			children = (
 				504EC3061FED79650016851F /* App */,
+				1ED6E22430B0000000000001 /* SemippomWidget */,
+				1ED6E22530B0000000000001 /* Shared */,
 				504EC3051FED79650016851F /* Products */,
 			);
 			sourceTree = "<group>";
@@ -61,6 +105,7 @@
 			isa = PBXGroup;
 			children = (
 				504EC3041FED79650016851F /* App.app */,
+				1ED6E21530B0000000000001 /* SemippomWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -72,6 +117,7 @@
 				9575E844302683A6004C1ED7 /* App.swift */,
 				50379B222058CBB4000EE86E /* capacitor.config.json */,
 				504EC3071FED79650016851F /* AppDelegate.swift */,
+				1ED6E21130B0000000000001 /* AppLock.swift */,
 				1ED6E21230B0000000000002 /* ScannerController.swift */,
 				1ED6E21230B0000000000001 /* PhonePlugin.swift */,
 				9575E848302683D5004C1ED7 /* SceneDelegate.swift */,
@@ -84,6 +130,24 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		1ED6E22430B0000000000001 /* SemippomWidget */ = {
+			isa = PBXGroup;
+			children = (
+				1ED6E21430B0000000000001 /* SemippomWidget.swift */,
+				1ED6E21630B0000000000001 /* Info.plist */,
+			);
+			path = SemippomWidget;
+			sourceTree = "<group>";
+		};
+		1ED6E22530B0000000000001 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				1ED6E21330B0000000000001 /* WidgetStore.swift */,
+				1ED6E21730B0000000000001 /* Semippom.entitlements */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
 /* End PBXGroup section */
 
 /* Begin PBXNativeTarget section */
@@ -94,10 +158,12 @@
 				504EC3001FED79650016851F /* Sources */,
 				504EC3011FED79650016851F /* Frameworks */,
 				504EC3021FED79650016851F /* Resources */,
+				1ED6E22130B0000000000001 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				1ED6E22630B0000000000001 /* PBXTargetDependency */,
 			);
 			name = App;
 			packageProductDependencies = (
@@ -106,6 +172,22 @@
 			productName = App;
 			productReference = 504EC3041FED79650016851F /* App.app */;
 			productType = "com.apple.product-type.application";
+		};
+		1ED6E23030B0000000000001 /* SemippomWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1ED6E22930B0000000000001 /* Build configuration list for PBXNativeTarget "SemippomWidget" */;
+			buildPhases = (
+				1ED6E22330B0000000000001 /* Sources */,
+				1ED6E22230B0000000000001 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SemippomWidget;
+			productName = SemippomWidget;
+			productReference = 1ED6E21530B0000000000001 /* SemippomWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -119,6 +201,10 @@
 					504EC3031FED79650016851F = {
 						CreatedOnToolsVersion = 9.2;
 						LastSwiftMigration = 1100;
+						ProvisioningStyle = Automatic;
+					};
+					1ED6E23030B0000000000001 = {
+						CreatedOnToolsVersion = 27.0;
 						ProvisioningStyle = Automatic;
 					};
 				};
@@ -140,6 +226,7 @@
 			projectRoot = "";
 			targets = (
 				504EC3031FED79650016851F /* App */,
+				1ED6E23030B0000000000001 /* SemippomWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -166,6 +253,8 @@
 			files = (
 				9575E845302683A8004C1ED7 /* App.swift in Sources */,
 				504EC3081FED79650016851F /* AppDelegate.swift in Sources */,
+				1ED6E20130B0000000000001 /* AppLock.swift in Sources */,
+				1ED6E20330B0000000000001 /* WidgetStore.swift in Sources */,
 				1ED6E20230B0000000000002 /* ScannerController.swift in Sources */,
 				1ED6E20230B0000000000001 /* PhonePlugin.swift in Sources */,
 				9575E847302683C1004C1ED7 /* CapacitorView.swift in Sources */,
@@ -173,7 +262,24 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		1ED6E22330B0000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1ED6E20430B0000000000001 /* WidgetStore.swift in Sources */,
+				1ED6E20530B0000000000001 /* SemippomWidget.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		1ED6E22630B0000000000001 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 1ED6E23030B0000000000001 /* SemippomWidget */;
+			targetProxy = 1ED6E22030B0000000000001 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
 		504EC3101FED79650016851F /* LaunchScreen.storyboard */ = {
@@ -299,15 +405,16 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Shared/Semippom.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				OTHER_SWIFT_FLAGS = "$(inherited) \"-D\" \"COCOAPODS\" \"-DDEBUG\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.semippom;
 				PRODUCT_NAME = "$(TARGET_NAME)";
@@ -321,17 +428,66 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Shared/Semippom.entitlements;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 2;
+				CURRENT_PROJECT_VERSION = 3;
 				INFOPLIST_FILE = App/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 1.1;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.example.semippom;
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		1ED6E22730B0000000000001 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Shared/Semippom.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				INFOPLIST_FILE = SemippomWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.semippom.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		1ED6E22830B0000000000001 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CODE_SIGN_ENTITLEMENTS = Shared/Semippom.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 3;
+				INFOPLIST_FILE = SemippomWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.2;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.semippom.widget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "";
 				SWIFT_VERSION = 5.0;
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -355,6 +511,15 @@
 			buildConfigurations = (
 				504EC3171FED79650016851F /* Debug */,
 				504EC3181FED79650016851F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1ED6E22930B0000000000001 /* Build configuration list for PBXNativeTarget "SemippomWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1ED6E22730B0000000000001 /* Debug */,
+				1ED6E22830B0000000000001 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

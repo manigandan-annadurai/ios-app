@@ -1,5 +1,6 @@
 // Works out what to remind about and what the widget shows. No device calls here, so it can be tested on its own.
 import { addDays, addMonths, monthOf, monthStart } from '@domain/dates.js'
+import { brand } from '@app/config/brand.js'
 import { formatDay, formatMonth, daysBetween } from '@app/lib/dates.js'
 import { formatMoney } from '@app/lib/money.js'
 
@@ -60,7 +61,7 @@ export function planReminders({ preferences, obligations, today, now, hideAmount
   if (preferences.weekly) {
     const weekday = new Date(`${today}T00:00:00Z`).getUTCDay()
     const monday = addDays(today, (8 - weekday) % 7)
-    for (let i = 0; i < 6; i++) list.push({ date: addDays(monday, i * 7), path: '/overview', title: 'Your week in MG Wallet', body: 'See what you spent last week and how it compares.' })
+    for (let i = 0; i < 6; i++) list.push({ date: addDays(monday, i * 7), path: '/overview', title: `Your week in ${brand.name}`, body: 'See what you spent last week and how it compares.' })
   }
   if (preferences.monthly) {
     for (let i = 1; i <= 2; i++) { const month = addMonths(monthOf(today), i); list.push({ date: monthStart(month), path: '/summary', title: `Your ${formatMonth(addMonths(month, -1)).split(' ')[0]} summary is ready`, body: 'See what came in, what went out and how it compares.' }) }

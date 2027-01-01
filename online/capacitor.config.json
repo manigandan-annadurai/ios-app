@@ -3,9 +3,10 @@
   "appName": "Semippom",
   "webDir": "dist/phone",
   "ios": { "contentInset": "never", "backgroundColor": "#10483d" },
-  "android": { "backgroundColor": "#10483d", "minWebViewVersion": 111, "includePlugins": ["@capacitor/app", "@capacitor/filesystem", "@capacitor/keyboard"] },
+  "android": { "backgroundColor": "#10483d", "minWebViewVersion": 111, "includePlugins": ["@capacitor/app", "@capacitor/filesystem", "@capacitor/keyboard", "@capacitor/local-notifications"] },
   "server": { "errorPath": "update.html" },
   "plugins": {
+    "LocalNotifications": { "smallIcon": "ic_reminder", "iconColor": "#10483D" },
     "SystemBars": { "initialViewportFitValueHint": "cover" },
     "Keyboard": { "resize": "native" }
   }

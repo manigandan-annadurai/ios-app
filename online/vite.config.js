@@ -9,7 +9,7 @@ const shared = at('../client/src/')
 // The online edition shares its screens with the web client and its frame with the offline phone app.
 // A file in src/overrides replaces the client file at the same path. These come from the offline app.
 const phone = at('../mobile/src/overrides/')
-const FROM_PHONE = ['components/Page.jsx', 'components/Sheet.jsx', 'features/accounts/UpiIds.jsx']
+const FROM_PHONE = ['components/Page.jsx', 'components/Sheet.jsx', 'features/accounts/UpiIds.jsx', 'features/transactions/receipt.jsx']
 const useOverrides = {
   name: 'online-overrides', enforce: 'pre',
   async resolveId(source, importer, options) {

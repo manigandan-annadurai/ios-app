@@ -178,18 +178,22 @@ The app cannot confirm a payment, and Google Pay may refuse some codes opened th
 
 ## Semippom, the online edition
 
-A separate app with sign-in, in `online/`. The plan is in [docs/MANY-USERS-PLAN.md](docs/MANY-USERS-PLAN.md). It has the sign-in pages and all the money pages, in a browser and as an iPhone and Android app that install beside MG Wallet. The phone apps also have Scan & Pay. Receipt photos, reminders, the widget, Face ID and moving records from MG Wallet are not there yet. Use made-up data only.
+A separate app with sign-in, in `online/`. The plan is in [docs/MANY-USERS-PLAN.md](docs/MANY-USERS-PLAN.md). It has the sign-in pages and all the money pages, in a browser and as an iPhone and Android app that install beside MG Wallet. An expense can hold a receipt photo. The phone apps also have Scan & Pay, the app lock, reminders and the widget. Moving records from MG Wallet is not there yet. Use made-up data only.
 
 The pages are the ones MG Wallet uses (`mobile/src/Tabs.jsx`). They ask one Supabase Edge Function, `online/server`, which checks the sign-in and then runs MG Wallet's own money rules (`mobile/src/local`) on Postgres, as that person. In a browser the sign-in is kept in memory only, so reloading the page signs you out. The phone apps keep it in the iPhone Keychain or, encrypted with an Android Keystore key, in the app's own storage. The apps need internet for everything.
 
 1. Create a Supabase project in the South Asia (Mumbai) region.
-2. Run the file in `online/supabase/migrations` in the project's SQL Editor. Keep `ledger` out of the exposed schemas.
+2. Run the files in `online/supabase/migrations`, in the order of their names, in the project's SQL Editor. Keep `ledger` out of the exposed schemas.
 3. Make the project's sign-in settings the same as in `online/supabase/config.toml`, and use the two emails in `online/supabase/templates`. They send a code instead of a link. The Free plan only allows this once an email sender of your own is connected (Authentication, Emails, SMTP Settings). Until then the email holds a link. "Confirm email" is off while testing, so people go straight in after registering. Turn it on before anyone else uses the app.
 4. Copy `online/.env.example` to `online/.env.local` and fill in the project's address and publishable key. Never put the secret key or database password there.
 5. Run `npm run build:function -w online`. In the dashboard, under Edge Functions, make a function named `ledger` from `online/supabase/functions/ledger/index.ts`, with "Verify JWT" on. Do this again after a change to `online/server`, `mobile/src/local` or `server/src/domain`.
 6. Run `npm run dev -w online` and open http://localhost:5195.
 
 **Phone apps:** the native projects are `online/ios` and `online/android`, with the ID `com.example.semippom`. They use the opening, the status bar and the file saving of MG Wallet (`mobile/src/device`). The GitHub Actions workflow **Build Semippom** makes both. Save the two values of `online/.env.local` as repository secrets with the same names first. It gives an unsigned `.ipa` for Sideloadly and an unsigned `.apk` for `node mobile/scripts/sign-apk.mjs unsigned.apk signed.apk key.pem cert.pem`. The build also registers a made-up person on the real server from a simulated phone, restarts the app, and deletes that person again. The logo is `online/brand/logo.webp`, and `node online/scripts/pictures.js` draws the icons and the opening screen from it.
+
+**Receipt photos** are files in a private Supabase Storage bucket, one folder for each person. The function passes them on with the person's own sign-in, and the owner rules of the bucket check every file again. One account can keep 300. Deleting a transaction or the account deletes its photos.
+
+**Lock, reminders and widget** work as in MG Wallet and use the same code (`mobile/src/device`). They belong to one phone and one person: signing out turns off the lock, cancels the reminders and empties the widget. There is no backup reminder, because the records are online.
 
 `npm test -w online` checks the tables, the owner rules and the function in a small Postgres. It runs the finance suite through the function, and sends hundreds of random changes to the phone's database and to Postgres to see that every answer is the same. `npm run test:e2e -w online` checks the pages with the real function and a stand-in for Supabase's sign-in service, also as they run inside the phone apps, with a stand-in for the phone.
 

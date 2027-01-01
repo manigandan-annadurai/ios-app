@@ -1,3 +1,4 @@
+import { api } from '@app/lib/api.js'
 import { ApiError } from '@app/lib/request.js'
 import { native, PAYMENT, vault } from '../device/native.js'
 import { supabase } from './supabase.js'
@@ -41,6 +42,7 @@ export const signOut = () => ask(auth().signOut({ scope: 'local' })).catch(err =
 export const signOutEverywhere = () => ask(auth().signOut({ scope: 'global' })).then(left)
 export async function deleteAccount({ email, password }) {
   await signIn({ email, password }).catch(err => { throw err.code === 'invalid_credentials' ? new ApiError('The password is not correct.', err) : err })
+  await api.delete('/receipts') // files do not go by themselves with the account
   await ask(supabase.rpc('delete_my_account'))
   await signOut().catch(() => {}) // the account is gone, so there is nothing left on the server to sign out of
 }

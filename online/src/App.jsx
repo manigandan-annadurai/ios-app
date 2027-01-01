@@ -10,9 +10,11 @@ import { brand } from '@app/config/brand.js'
 import { OnboardingPage } from '@app/features/onboarding/OnboardingPage.jsx'
 import { EntryProvider } from '@app/features/transactions/EntryProvider.jsx'
 import { SessionProvider, useSession } from '@app/lib/session.jsx'
+import { EntryLinks } from '@mobile/device/EntryLinks.jsx'
 import { hideSplash } from '@mobile/device/splash.js'
 import { leave, LeaveOnBack, TabsBack, useBackButton } from '@mobile/device/useBackButton.js'
 import { useBars } from '@mobile/device/useBars.js'
+import { DeviceSync, resetDevice } from '@mobile/device/useDevice.js'
 import { PayProvider } from '@mobile/pay/PayProvider.jsx'
 import { OnTop, Plain, Tabs } from '@mobile/Tabs.jsx'
 import { SignOut } from './account.jsx'
@@ -54,7 +56,7 @@ function Ledger() {
   }, [waiting])
   if (!user) return <Plain><LeaveOnBack /><div className="mx-auto max-w-md px-6 py-12"><BrandMark /><div className="mt-8">{status === 'error' ? <><LoadError error={error} retry={native ? again : retry} /><div className="mt-4"><SignOut /></div></> : <LoadingRows rows={3} />}</div></div></Plain>
   if (!user.onboarded) return <Plain><LeaveOnBack /><OnboardingPage /></Plain>
-  return <IonReactRouter><EntryProvider><PayProvider><OnTop /><TabsBack /><Tabs /></PayProvider></EntryProvider></IonReactRouter>
+  return <IonReactRouter><EntryProvider><PayProvider><OnTop />{native && <><EntryLinks /><DeviceSync /></>}<TabsBack /><Tabs /></PayProvider></EntryProvider></IonReactRouter>
 }
 // Everything loaded belongs to one person, so the next one to sign in here starts with nothing.
 function Person() {
@@ -78,6 +80,7 @@ function Session() {
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
       if (session) return setPerson(session.user.id)
       if (event !== 'SIGNED_OUT') return kept(null)
+      if (native) resetDevice().catch(() => {}) // the lock, reminders and widget belonged to this person
       history.replaceState(null, '', '/') // the next person starts at sign-in, not on this page
       setPerson(null)
     })

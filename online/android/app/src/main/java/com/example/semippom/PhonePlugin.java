@@ -3,7 +3,9 @@ package com.example.semippom;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.net.Uri;
 import android.provider.DocumentsContract;
 import android.util.Log;
@@ -26,11 +28,69 @@ import java.io.OutputStream;
 public class PhonePlugin extends Plugin {
     private static final String GOOGLE_PAY = "com.google.android.apps.nbu.paisa.user";
     private static final int PAY_CODE = 4021;
+    private static final String PREFERENCES = "preferences";
     private Vault vault;
 
     @Override
     public void load() { vault = new Vault(getContext()); }
     private MainActivity page() { return (MainActivity) getActivity(); }
+    /** Settings of this phone and the words on the widget. Secrets are in the vault instead. */
+    static SharedPreferences store(Context context) { return context.getSharedPreferences("phone", Context.MODE_PRIVATE); }
+    private SharedPreferences store() { return store(getContext()); }
+
+    @PluginMethod
+    public void getState(PluginCall call) {
+        call.resolve(new JSObject().put("lockOn", store().getBoolean(AppLock.KEY, false)).put("lockMethod", AppLock.method(getContext())).put("preferences", store().getString(PREFERENCES, "{}")));
+    }
+
+    @PluginMethod
+    public void setPreferences(PluginCall call) {
+        store().edit().putString(PREFERENCES, call.getString("value", "{}")).apply();
+        call.resolve();
+    }
+
+    /** Turning the lock on or off always asks first, so nobody else can change it. */
+    @PluginMethod
+    public void setLock(PluginCall call) {
+        boolean on = call.getBoolean("on", false);
+        getActivity().runOnUiThread(() -> {
+            if (on && AppLock.method(getContext()).isEmpty()) {
+                call.reject("Set a screen lock on this phone first. You can do that in the Settings app, under Security.");
+                return;
+            }
+            page().lock().confirm(on ? "Turn on the lock for Semippom" : "Turn off the lock for Semippom", (passed, refused) -> {
+                if (passed) page().lock().set(on);
+                call.resolve(new JSObject().put("lockOn", page().lock().isOn()));
+            });
+        });
+    }
+
+    @PluginMethod
+    public void updateWidget(PluginCall call) {
+        String figures = call.getData().toString();
+        if (!figures.equals(store().getString(FiguresWidget.KEY, null))) {
+            store().edit().putString(FiguresWidget.KEY, figures).commit();
+            FiguresWidget.refresh(getContext());
+        }
+        call.resolve();
+    }
+
+    /** Answers when the lock is open, or at once without one. */
+    @PluginMethod
+    public void unlocked(PluginCall call) {
+        getActivity().runOnUiThread(() -> page().lock().whenUnlocked(call::resolve));
+    }
+
+    /** After signing out: nothing of this person stays in the settings or on the widget, and the next one starts without a lock. */
+    @PluginMethod
+    public void reset(PluginCall call) {
+        store().edit().remove(PREFERENCES).remove(FiguresWidget.KEY).commit();
+        FiguresWidget.refresh(getContext());
+        getActivity().runOnUiThread(() -> {
+            page().lock().set(false);
+            call.resolve();
+        });
+    }
 
     @PluginMethod
     public void getSecret(PluginCall call) {
@@ -86,6 +146,7 @@ public class PhonePlugin extends Plugin {
             try {
                 // Payment apps expect to be opened this way, although the answer is not used.
                 getActivity().startActivityForResult(new Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay?" + query)).setPackage(GOOGLE_PAY), PAY_CODE);
+                page().lock().expectNoReturn();
                 call.resolve();
             } catch (ActivityNotFoundException | SecurityException missing) {
                 call.reject("Google Pay did not open. Check that it is installed, then try again.");

@@ -28,5 +28,5 @@ class LaunchPicture extends FrameLayout {
         addView(view, at);
     }
 
-    private int dp(int size) { return Math.round(size * getResources().getDisplayMetrics().density); }
+    int dp(int size) { return Math.round(size * getResources().getDisplayMetrics().density); }
 }

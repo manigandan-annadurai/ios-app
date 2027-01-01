@@ -11,6 +11,7 @@ async function load() {
     return owner && owner === await keptPerson() ? payment : null
   } catch { return null }
 }
+export const isPaying = async () => Boolean(await load())
 export const usePayment = () => useQuery({ queryKey: ['payment'], queryFn: load }).data
 export const forgetPayment = () => vault.removeItem(PAYMENT)
 /** Keeps the payment first and then opens Google Pay, because the phone may close this app meanwhile. */

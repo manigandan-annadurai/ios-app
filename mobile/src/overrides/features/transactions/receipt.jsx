@@ -30,13 +30,16 @@ async function shrink(file) {
 }
 // Nothing is stored until the transaction itself is saved.
 export function useReceipt(transaction, type) {
-  const saved = useApi(`/transactions/${transaction?.id}/receipt`, { enabled: Boolean(transaction) })
+  const none = !transaction || transaction.hasReceipt === false
+  const saved = useApi(`/transactions/${transaction?.id}/receipt`, { enabled: !none, staleTime: Infinity })
+  const before = none ? undefined : saved.data?.image // a removed photo can still be in memory
   const [chosen, setChosen] = useState(undefined) // undefined: as saved, null: removed
   const [viewing, setViewing] = useState(false)
   const input = useRef(null)
   const camera = useRef(null)
   const open = useMutation({ mutationFn: shrink, onSuccess: setChosen })
-  const image = chosen === undefined ? saved.data?.image : chosen
+  const image = chosen === undefined ? before : chosen
+  const waiting = chosen === undefined && transaction?.hasReceipt && !image // in Semippom the photo comes over the internet
   const choose = e => { const [file] = e.target.files; e.target.value = ''; if (file) open.mutate(file) }
   const pick = (from = input) => { open.reset(); from.current.click() }
   const field = (type === 'expense' || image) && (
@@ -45,7 +48,9 @@ export function useReceipt(transaction, type) {
       <input ref={input} type="file" accept="image/*" className="hidden" aria-label="Receipt photo" onChange={choose} />
       {/* iPhone offers the camera and the library together. Android opens one or the other. */}
       {isAndroid && <input ref={camera} type="file" accept="image/*" capture="environment" className="hidden" aria-label="New receipt photo" onChange={choose} />}
-      {image ? (
+      {waiting ? (
+        <div className="flex min-h-11 items-center gap-3 text-muted">{saved.isError ? <><span role="alert">The photo did not load.</span><Button look="secondary" size="sm" onClick={() => saved.refetch()}>Try again</Button></> : 'Loading the photo…'}</div>
+      ) : image ? (
         <div className="flex items-center gap-3">
           <button type="button" aria-label="View receipt" onClick={() => setViewing(true)} className="shrink-0 overflow-hidden rounded-card border"><img src={image} alt="" className="size-20 object-cover" /></button>
           <div className="flex flex-wrap gap-1"><Button look="secondary" size="sm" pending={open.isPending} onClick={() => pick()}>Replace</Button><Button look="danger" size="sm" icon={Trash2} onClick={() => setChosen(null)}>Remove</Button></div>
@@ -62,5 +67,5 @@ export function useReceipt(transaction, type) {
     if (chosen) await api.put(`/transactions/${id}/receipt`, { image: chosen })
     else await api.delete(`/transactions/${id}/receipt`)
   }
-  return { dirty: chosen !== undefined && chosen !== (saved.data?.image ?? null), field: field || null, save, pending: open.isPending }
+  return { dirty: chosen !== undefined && chosen !== (before ?? null), field: field || null, save, pending: open.isPending }
 }

@@ -20,10 +20,23 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.example.semippom</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>semippom</string>
+			</array>
+		</dict>
+	</array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>Reads payment QR codes. Pictures are not kept.</string>
+	<string>Reads payment QR codes and takes photos of receipts. Receipt photos are kept in your account.</string>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Unlocks Semippom, so only you can see your money.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

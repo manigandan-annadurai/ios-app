@@ -2,6 +2,7 @@
 <resources>
     <color name="launch">#10483D</color>
     <color name="mint">#C5F4D8</color>
+    <color name="mint_ink">#0D2A24</color>
 
     <!-- A plain colour, because Capacitor paints it behind the system bars. DayNight tells the page whether the phone is dark. -->
     <style name="AppTheme.NoActionBar" parent="Theme.AppCompat.DayNight.NoActionBar">

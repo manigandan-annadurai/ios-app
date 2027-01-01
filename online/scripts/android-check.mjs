@@ -84,6 +84,41 @@ await step('without internet it says so, and goes on when internet is back', asy
   try { start(); await see(/You are offline/); await wait(1000); picture('offline') } finally { shell('cmd connectivity airplane-mode disable') }
   await see(/50,000/, 90)
 })
+const kept = name => shell(`run-as ${APP} cat shared_prefs/${name}.xml`)
+await step('a reminder waits without asking for exact alarms', async () => {
+  shell(`pm grant ${APP} android.permission.POST_NOTIFICATIONS`)
+  stop(); start(); await see(/50,000/)
+  await until('a planned alarm', () => shell('dumpsys alarm').includes('TimedNotificationPublisher'))
+  if (!inFront()) throw new Error('Another screen opened over the app')
+})
+await step('the widget has its figures and can be drawn', async () => {
+  const figures = await until('figures', () => /name="widget">([^<]+)/.exec(kept('phone'))?.[1])
+  stop(); start('--ez showWidget true'); await wait(8000); picture('widget')
+  if (!log().includes('semippom:widget')) throw new Error('It was not drawn')
+  return figures.replaceAll('&quot;', '"')
+})
+await step('the widget button opens the form', async () => {
+  shell(`am start -W -a android.intent.action.VIEW -d 'semippom://add?note=Lunch' ${APP}`)
+  await see(/Add transaction/); await see(/Save expense/); await wait(1500); picture('add')
+  back(); await see(/50,000/)
+})
+await step('the lock asks at the start and on return', async () => {
+  stop(); shell('locksettings set-pin 1234'); adb(['logcat', '-c'])
+  const said = text => log().split(text).length - 1
+  const unlock = async (name, times) => {
+    await until('the question', () => said(': asking') >= times, 30)
+    await wait(2500); picture(name)
+    if (onScreen().some(n => /50,000/.test(n.text))) throw new Error('The amounts can be read while it is locked')
+    shell('input text 1234'); shell('input keyevent 66')
+    await until('the answer', () => said('answered true') >= times, 20)
+    await see(/50,000/)
+  }
+  try {
+    start('--ez appLock true'); await unlock('lock-start', 1)
+    shell('input keyevent KEYCODE_HOME'); await wait(2500)
+    start(); await unlock('lock-return', 2)
+  } finally { shell('locksettings clear --old 1234') }
+})
 await step('dark mode', async () => {
   shell('cmd uimode night yes'); await wait(3000); picture('dark'); shell('cmd uimode night no'); await wait(1000)
 })
@@ -92,6 +127,9 @@ await step('the person is deleted, and nothing stays on the phone', async () => 
   const said = await part('last')
   await see(/Welcome back/)
   if (/name="/.test(vault())) throw new Error('The vault is not empty')
+  await until('the widget and the settings to be empty', () => !/name="(widget|preferences)"/.test(kept('phone')), 20)
+  if (/name="appLock" value="true"/.test(kept('phone'))) throw new Error('The lock stayed on')
+  await until('no planned reminders', () => !shell('dumpsys alarm').split('Alarm Stats')[0].includes('TimedNotificationPublisher'), 20)
   return said
 })
 await step('the released app installs, starts and ignores the checks', async () => {

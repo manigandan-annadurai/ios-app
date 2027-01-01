@@ -54,8 +54,8 @@ Safety rules:
 - *Done when* one account shows the same figures on iPhone and Android.
 
 **Stage 3. The rest**
-- Receipt photos, reminders and widget, Face ID, clear messages without internet.
-- Move my data: bring a backup file from the offline app into an account.
+- Receipt photos, reminders and widget, Face ID, clear messages without internet. Built in Semippom 1.2.
+- Move my data: bring a backup file from the offline app into an account. This waits until the online database has backups.
 - The web version moves to the same database. Until then it keeps MongoDB.
 
 **Stage 4. Small test group**

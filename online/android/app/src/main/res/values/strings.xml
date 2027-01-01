@@ -7,4 +7,11 @@
     <string name="close">Close</string>
     <string name="light_on">Turn on the light</string>
     <string name="light_off">Turn off the light</string>
+    <string name="unlock">Unlock</string>
+    <string name="locked">Semippom is locked</string>
+    <string name="widget_description">What you can still spend after bills, goals and card payments.</string>
+    <string name="widget_empty">Open Semippom and sign in to fill this in</string>
+    <string name="widget_old">Open Semippom to update this</string>
+    <string name="widget_add">Add transaction</string>
+    <string name="widget_add_short">+ Add</string>
 </resources>

@@ -3,6 +3,7 @@ import Capacitor
 import Foundation
 import Security
 import UIKit
+import WidgetKit
 import os
 
 /// What the shared screens cannot do from a web page. It carries the name that the shared code in mobile/src/device asks for.
@@ -14,6 +15,12 @@ public class PhonePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "removeSecret", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "getState", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setPreferences", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setLock", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "unlocked", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "updateWidget", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "reset", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "scan", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "pay", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ready", returnType: CAPPluginReturnPromise),
@@ -21,10 +28,13 @@ public class PhonePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "checkAnswer", returnType: CAPPluginReturnPromise)
     ]
 
+    private static let preferencesKey = "preferences"
+
     public override func load() {
         // The Keychain outlives the app. Someone who installs it again starts signed out.
         if !UserDefaults.standard.bool(forKey: "installed") {
             Vault.clear()
+            WidgetStore.clear()
             UserDefaults.standard.set(true, forKey: "installed")
         }
     }
@@ -51,6 +61,63 @@ public class PhonePlugin: CAPPlugin, CAPBridgedPlugin {
     private func fail(_ call: CAPPluginCall, _ status: OSStatus) {
         Logger(subsystem: "com.example.semippom", category: "vault").error("Keychain \(status, privacy: .public)")
         call.reject("The iPhone's safe storage did not work. Restart the iPhone and try again.", String(status))
+    }
+
+    /// The lock and the reminder settings belong to this iPhone, not to the account.
+    @objc func getState(_ call: CAPPluginCall) {
+        call.resolve([
+            "lockOn": AppLock.shared.isOn,
+            "lockMethod": AppLock.method() ?? "",
+            "preferences": UserDefaults.standard.string(forKey: Self.preferencesKey) ?? "{}"
+        ])
+    }
+
+    @objc func setPreferences(_ call: CAPPluginCall) {
+        UserDefaults.standard.set(call.getString("value") ?? "{}", forKey: Self.preferencesKey)
+        call.resolve()
+    }
+
+    /// Turning the lock on or off always asks first, so nobody else can change it.
+    @objc func setLock(_ call: CAPPluginCall) {
+        let on = call.getBool("on") ?? false
+        DispatchQueue.main.async {
+            guard !on || AppLock.method() != nil else {
+                call.reject("Set a passcode on this iPhone first. You can do that in the Settings app.")
+                return
+            }
+            AppLock.confirm(reason: on ? "Turn on the lock for Semippom." : "Turn off the lock for Semippom.") { passed, _ in
+                if passed { AppLock.shared.set(on) }
+                call.resolve(["lockOn": AppLock.shared.isOn])
+            }
+        }
+    }
+
+    /// Answers when the lock is open, or at once without one.
+    @objc func unlocked(_ call: CAPPluginCall) {
+        DispatchQueue.main.async { AppLock.shared.whenUnlocked { call.resolve() } }
+    }
+
+    @objc func updateWidget(_ call: CAPPluginCall) {
+        let figures = WidgetFigures(
+            title: call.getString("title") ?? "", amount: call.getString("amount") ?? "",
+            note: call.getString("note") ?? "", expires: call.getString("expires")
+        )
+        if figures != WidgetStore.load() {
+            WidgetStore.save(figures)
+            WidgetCenter.shared.reloadAllTimelines()
+        }
+        call.resolve()
+    }
+
+    /// After signing out: nothing of this person stays in the settings or on the widget, and the next one starts without a lock.
+    @objc func reset(_ call: CAPPluginCall) {
+        UserDefaults.standard.removeObject(forKey: Self.preferencesKey)
+        WidgetStore.clear()
+        WidgetCenter.shared.reloadAllTimelines()
+        DispatchQueue.main.async {
+            AppLock.shared.set(false)
+            call.resolve()
+        }
     }
 
     /// Shows the camera and answers with the text of the first QR code, or with nothing if the person closes it.

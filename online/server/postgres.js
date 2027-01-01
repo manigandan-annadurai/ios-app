@@ -4,11 +4,12 @@ import { connect, newId } from '@mobile/local/database.js'
 import { HAS_RECEIPT } from '@mobile/local/ledger.js'
 
 const known = new Map()
+const HAS_PHOTO = `EXISTS (SELECT 1 FROM storage.objects o WHERE o.bucket_id = 'receipts' AND o.name = t.ownerId::text || '/' || t.id || '.jpg') AS hasReceipt`
 // That code is written for SQLite. These are the only differences its statements run into.
 export function toPostgres(sql) {
   if (known.has(sql)) return known.get(sql)
   let n = 0
-  let text = sql.replaceAll(HAS_RECEIPT, 'false AS hasReceipt') // photos come online in a later stage
+  let text = sql.replaceAll(HAS_RECEIPT, HAS_PHOTO) // the photos are files in Supabase Storage
   const ignore = /^\s*INSERT OR IGNORE\b/i.test(text)
   text = text.replace(/INSERT OR IGNORE\b/i, 'INSERT')
   // Quoted text stays as it is. Postgres would lower the case of a name that is not in double quotes.
@@ -32,7 +33,7 @@ export async function asPerson(query, claims, { writes }, work) {
   // A token outlives "Sign out on all devices" and a deleted account by up to an hour, so the sign-in itself is looked up.
   const [live] = await query('SELECT 1 AS yes FROM auth.sessions WHERE id = $1::uuid AND user_id = $2::uuid', [claims.session_id, claims.sub])
   if (!live) return { signedOut: true }
-  await query(`SELECT set_config('request.jwt.claims', $1, true), set_config('search_path', 'ledger', true), set_config('statement_timeout', '8000', true)`, [JSON.stringify({ sub: claims.sub, role: 'authenticated' })])
+  await query(`SELECT set_config('request.jwt.claims', $1, true), set_config('search_path', 'ledger', true), set_config('statement_timeout', '8000', true)`, [JSON.stringify({ sub: claims.sub, role: 'authenticated', session_id: claims.session_id })])
   await query('SET LOCAL ROLE authenticated', [])
   // Changes by one person wait for each other, as on a phone. Two devices can still read at the same time.
   await query(`SELECT pg_advisory_xact_lock${writes ? '' : '_shared'}(hashtextextended($1, 0))`, [claims.sub])

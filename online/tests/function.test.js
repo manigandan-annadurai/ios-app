@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { createServer } from 'node:http'
 import { DatabaseSync } from 'node:sqlite'
 import { after, before, test } from 'node:test'
 import { openCloud } from './cloud.js'
 const { financeSuite, R, TODAY, userHelpers } = await import('../../server/tests/finance-suite.js')
+const { createFiles } = await import('../server/files.js')
 const { openDatabase } = await import('../../mobile/src/local/database.js')
 const { clock } = await import('../../mobile/src/local/ledger.js')
 const { request } = await import('../../mobile/src/local/router.js')
@@ -86,7 +89,6 @@ test('files, odd requests and faults are answered safely', async t => {
   assert.match(new TextDecoder().decode(csv.bytes), /மதிய உணவு/)
   assert.deepEqual([book.name, String.fromCharCode(...book.bytes.slice(0, 2))], [`transactions-${TODAY}.xlsx`, 'PK'])
   assert.equal((await u.call('GET', '/nothing')).status, 404)
-  assert.equal((await u.call('GET', `/transactions/${'a'.repeat(24)}/receipt`)).status, 404)
   assert.equal((await u.call('POST', '/transactions', '{')).status, 400)
   assert.equal((await u.call('POST', '/transactions', JSON.stringify({ note: 'x'.repeat(200_000) }))).status, 413)
   const before = await cloud.handler(new Request('https://x.supabase.co/functions/v1/ledger/me', { method: 'OPTIONS' }))
@@ -99,6 +101,79 @@ test('files, odd requests and faults are answered safely', async t => {
   assert.deepEqual([fault.status, fault.data.error.message], [500, 'Something went wrong on our side. Try again.'])
   assert.equal(logged.mock.callCount(), 1)
   assert.doesNotMatch(JSON.stringify(logged.mock.calls[0].arguments), /secret/)
+})
+
+const jpeg = (...rest) => `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, ...rest]).toString('base64')}`
+test('a receipt photo is private, follows its transaction and goes with the account', async t => {
+  const [priya, arun] = [await newUser(), await newUser({ name: 'Arun' })]
+  const spend = async u => { const bank = await u.account('Bank', 'savings', R(5000)); return () => u.post({ type: 'expense', amountPaise: R(10), accountId: bank.id, categoryId: u.cat('Dining'), date: TODAY }) }
+  const [add, other] = [await spend(priya), await spend(arun)]
+  const [paid, second, own] = [await add(), await add(), await other()]
+  const path = id => `/transactions/${id}/receipt`
+  const files = u => [...cloud.blobs.keys()].filter(n => n.startsWith(u.claims.sub)).length
+  assert.equal(await priya.ok('GET', path(paid.id)), null)
+  await priya.ok('PUT', path(paid.id), { image: jpeg(1) })
+  await priya.ok('PUT', path(paid.id), { image: jpeg(2, 3) }) // replaced
+  assert.deepEqual(await priya.ok('GET', path(paid.id)), { image: jpeg(2, 3) })
+  const marked = async u => (await u.ok('GET', '/transactions')).items.filter(x => x.hasReceipt).map(x => x.id)
+  assert.deepEqual([await marked(priya), await marked(arun), files(priya)], [[paid.id], [], 1])
+  assert.deepEqual((await priya.ok('GET', '/overview')).recent.filter(x => x.hasReceipt).length, 1)
+
+  assert.equal(await arun.ok('GET', path(paid.id)), null)
+  assert.equal((await arun.call('PUT', path(paid.id), { image: jpeg(9) })).status, 404)
+  await arun.ok('DELETE', path(paid.id)); await arun.ok('DELETE', '/receipts')
+  assert.equal(files(priya), 1)
+  for (const image of ['', 'data:image/png;base64,AAAA', 'data:image/jpeg;base64,AAAA', jpeg().replace('/9j', '<b>'), null]) assert.equal((await priya.call('PUT', path(paid.id), { image })).status, 422, String(image))
+  assert.equal((await priya.call('PUT', path(paid.id), { image: `data:image/jpeg;base64,${'A'.repeat(1_100_000)}` })).status, 413)
+  assert.equal((await cloud.call(null, 'GET', path(paid.id))).status, 401)
+
+  await priya.ok('PUT', path(second.id), { image: jpeg(4) })
+  await priya.ok('DELETE', `/transactions/${second.id}`)
+  assert.equal(files(priya), 1)
+  // The transaction is gone even when its photo cannot be deleted at that moment.
+  const third = await add(); await priya.ok('PUT', path(third.id), { image: jpeg(5) })
+  const logged = t.mock.method(console, 'error', () => {})
+  const broken = t.mock.method(cloud.files, 'remove', async () => { throw Object.assign(new Error('x'), { code: 'storage 500' }) })
+  assert.equal((await priya.call('DELETE', `/transactions/${third.id}`)).status, 204)
+  broken.mock.restore(); logged.mock.restore()
+  assert.equal(files(priya), 2)
+  await arun.ok('PUT', path(own.id), { image: jpeg(6) })
+  await priya.ok('DELETE', '/receipts')
+  assert.deepEqual([files(priya), files(arun)], [0, 1])
+})
+test('going around the function does not open the photos of others', async () => {
+  const [priya, arun] = [await newUser(), await newUser({ name: 'Arun' })]
+  const bank = await priya.account('Bank', 'savings', R(5000))
+  const { id } = await priya.post({ type: 'expense', amountPaise: R(10), accountId: bank.id, categoryId: priya.cat('Dining'), date: TODAY })
+  const who = u => ({ token: JSON.stringify(u.claims) }), name = `${priya.claims.sub}/${id}.jpg`
+  const bytes = new Uint8Array([0xff, 0xd8])
+  await cloud.files.put(name, bytes, who(priya))
+  await assert.rejects(cloud.files.put(name, bytes, who(arun)), { code: '42501' })
+  for (const made of [`${arun.claims.sub}/${id}.jpg`, `${arun.claims.sub}/x.jpg`, 'x.jpg']) await assert.rejects(cloud.files.put(made, bytes, who(arun)), { code: '42501' }, made)
+  for (const made of [`${priya.claims.sub}/${id}.png`, `${priya.claims.sub}/${id}.jpg/more`, `${priya.claims.sub}/${'a'.repeat(24)}.jpg`]) await assert.rejects(cloud.files.put(made, bytes, who(priya)), { code: '42501' }, made)
+  await cloud.files.remove([name], who(arun))
+  assert.deepEqual([await cloud.files.get(name, who(arun)), (await cloud.files.get(name, who(priya)))?.length], [null, 2])
+  await cloud.sql`delete from auth.sessions where id = ${priya.claims.session_id}`
+  assert.equal(await cloud.files.get(name, who(priya)), null, 'signed out on all devices')
+})
+test('the calls to Supabase Storage', async () => {
+  const seen = []
+  const server = createServer(async (req, res) => {
+    let size = 0; for await (const part of req) size += part.length
+    seen.push([req.method, req.url, req.headers.authorization, req.headers.apikey, req.headers['x-upsert'], size])
+    if (req.url.endsWith('/none.jpg')) return res.writeHead(400).end('{"statusCode":"404","error":"not_found"}')
+    if (req.url.endsWith('/bad.jpg')) return res.writeHead(403).end('{"statusCode":"403"}')
+    res.end(req.method === 'GET' ? Buffer.from([1, 2, 3]) : '{}')
+  }).listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  const files = createFiles({ url: `http://127.0.0.1:${server.address().port}` }), who = { token: 'T', apikey: 'K' }
+  await files.put('me/a.jpg', new Uint8Array(5), who)
+  assert.deepEqual([...await files.get('me/a.jpg', who)], [1, 2, 3])
+  assert.equal(await files.get('me/none.jpg', who), null)
+  await files.remove(['me/a.jpg'], who)
+  await assert.rejects(files.get('me/bad.jpg', who), { code: 'storage 403' })
+  server.close()
+  assert.deepEqual(seen.slice(0, 4), [['POST', '/storage/v1/object/receipts/me/a.jpg', 'Bearer T', 'K', 'true', 5], ['GET', '/storage/v1/object/authenticated/receipts/me/a.jpg', 'Bearer T', 'K', undefined, 0], ['GET', '/storage/v1/object/authenticated/receipts/me/none.jpg', 'Bearer T', 'K', undefined, 0], ['DELETE', '/storage/v1/object/receipts', 'Bearer T', 'K', undefined, 25]])
 })
 
 // The phone's own database, answering in the same shape.

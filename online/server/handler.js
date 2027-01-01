@@ -1,6 +1,8 @@
 // The online edition's only way to the records: it answers the same paths as the web API, for the person who is signed in.
 import { answer } from '@mobile/local/router.js'
+import { AppError } from '@server/http/errors.js'
 import { asPerson } from './postgres.js'
+import { answerReceipt, dropReceipt, LARGEST_PHOTO } from './receipts.js'
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type, idempotency-key, x-client-info', 'Access-Control-Expose-Headers': 'content-disposition', 'Access-Control-Max-Age': '86400' }
 const HEADERS = { ...CORS, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
@@ -9,25 +11,34 @@ const json = (status, data) => new Response(JSON.stringify(data), { status, head
 const problem = (status, code, message, fields) => json(status, { error: { code, message, fields } })
 const SIGNED_OUT = [401, 'signed_out', 'You are signed out. Sign in again.']
 
-// verify(token) answers who signed in, or throws. begin(work) runs work(query) in one all-or-nothing transaction.
-export const createHandler = ({ verify, begin }) => async req => {
+// verify(token) answers who signed in, or throws. files keeps the receipt photos. begin(work) runs work(query) in one all-or-nothing transaction.
+export const createHandler = ({ verify, begin, files }) => async req => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   let claims
-  try { claims = await verify(/^Bearer (.+)$/i.exec(req.headers.get('Authorization') ?? '')?.[1] ?? '') } catch { return problem(...SIGNED_OUT) }
+  const token = /^Bearer (.+)$/i.exec(req.headers.get('Authorization') ?? '')?.[1] ?? ''
+  try { claims = await verify(token) } catch { return problem(...SIGNED_OUT) }
   if (!claims?.sub || !claims.session_id || claims.role !== 'authenticated') return problem(...SIGNED_OUT)
   try {
     const url = new URL(req.url)
     const path = url.pathname.replace(/^(\/functions\/v1)?\/ledger(?=\/)/, '')
-    if (path.endsWith('/receipt')) return problem(404, 'not_found', 'Photos are not online yet.')
     let body
     if (req.method !== 'GET') {
       const text = await req.text()
-      if (text.length > LARGEST) return problem(413, 'too_large', 'The request is too large.')
+      if (text.length > (path.endsWith('/receipt') ? LARGEST_PHOTO : LARGEST)) return problem(413, 'too_large', 'The request is too large.')
       try { body = text ? JSON.parse(text) : undefined } catch { return problem(400, 'bad_json', 'The request is not valid JSON.') }
     }
     const key = req.headers.get('Idempotency-Key')?.slice(0, 100) || undefined
-    const { signedOut, result } = await begin(query => asPerson(query, claims, { writes: req.method !== 'GET' }, db => answer(db, req.method, path + url.search, { body, key })))
-    if (signedOut) return problem(...SIGNED_OUT)
+    const inLedger = async work => {
+      const { signedOut, result } = await begin(query => asPerson(query, claims, { writes: req.method !== 'GET' }, work))
+      if (signedOut) throw new AppError(...SIGNED_OUT)
+      return result
+    }
+    const photo = { method: req.method, path, body, owner: claims.sub, who: { token, apikey: req.headers.get('apikey') }, files, inLedger }
+    let result = await answerReceipt(photo)
+    if (result === undefined) {
+      result = await inLedger(db => answer(db, req.method, path + url.search, { body, key }))
+      await dropReceipt(photo)
+    }
     if (result === null) return new Response(null, { status: 204, headers: HEADERS })
     const known = user => ({ ...user, id: claims.sub, email: claims.email })
     if (result.user) return json(200, { user: known(result.user) })
