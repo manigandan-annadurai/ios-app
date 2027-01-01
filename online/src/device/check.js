@@ -13,6 +13,7 @@ const PARTS = {
     const person = { name: 'Check', email: `check-${random()}@example.com`, password: random() }
     await vault.setItem('check', JSON.stringify(person))
     await register(person)
+    await api.get('/auth/session') // as for a real person, whose setup page only opens after this; the server of a far away phone is slow
     await api.post('/onboarding', { paydayDay: 28, accounts: [{ name: 'Test bank', type: 'savings', openingPaise: 5000000 }], commitments: [] })
     return available()
   },
