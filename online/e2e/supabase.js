@@ -22,10 +22,9 @@ export async function fakeSupabase(page, share) {
     if (state.down) return route.abort()
     if (req.url().includes('/functions/v1/ledger')) {
       if (state.ledgerDown) return route.abort()
-      if (state.signedOut) return route.fulfill({ status: 401, headers: CORS, contentType: 'application/json', body: '{"error":{"code":"signed_out","message":"You are signed out. Sign in again."}}' })
       const { sub } = JSON.parse(Buffer.from(req.headers().authorization.split('.')[1], 'base64url'))
-      const person = [...people.values()].find(p => p.id === sub)
-      if (!person) return answer(401, { error: { code: 'signed_out', message: 'You are signed out. Sign in again.' } }) // deleted meanwhile
+      const person = [...people.values()].find(p => p.id === sub) // nobody, if the account was deleted meanwhile
+      if (state.signedOut || !person) return route.fulfill({ status: 401, headers: CORS, contentType: 'application/json', body: '{"error":{"code":"signed_out","message":"You are signed out. Sign in again."}}' })
       const res = await pass(person, req.method(), new URL(req.url()).pathname + new URL(req.url()).search, req.postData() ?? undefined, req.headers()['idempotency-key'])
       if (state.loseAnswer && req.method() === 'POST') { state.loseAnswer = false; return route.abort() } // saved, but the page never hears of it
       return route.fulfill({ status: res.status, headers: Object.fromEntries(res.headers), body: Buffer.from(await res.arrayBuffer()) })
