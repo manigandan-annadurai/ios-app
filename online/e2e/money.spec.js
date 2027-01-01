@@ -33,7 +33,7 @@ test('register, set up, spend, change, export and sign out', async ({ page }) =>
   await d.locator('label', { hasText: 'Dining' }).click()
   await d.getByRole('button', { name: /More details/ }).click()
   await d.getByLabel('Merchant').fill('Lunch stall')
-  await expect(d.getByText('Receipt')).toHaveCount(0)
+  await expect(d.getByRole('button', { name: 'Add a photo' })).toBeVisible()
   await d.getByRole('button', { name: 'Save expense' }).click()
   await closed(page)
   await total(view).toHaveText('₹49,880')
