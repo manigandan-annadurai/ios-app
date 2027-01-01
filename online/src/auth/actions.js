@@ -1,4 +1,5 @@
 import { ApiError } from '@app/lib/request.js'
+import { native, PAYMENT, vault } from '../device/native.js'
 import { supabase } from './supabase.js'
 
 const WAIT = 'Too many tries. Wait a few minutes, then try again.'
@@ -33,9 +34,11 @@ export async function choosePassword(password) {
   await ask(auth().updateUser({ password }))
   await ask(auth().signOut({ scope: 'others' }))
 }
+// A payment that still waits for an answer does not stay on the phone after its owner leaves.
+const left = () => native && vault.removeItem(PAYMENT)
 // Without internet this device is still signed out. Only the server does not hear of it.
-export const signOut = () => ask(auth().signOut({ scope: 'local' })).catch(err => { if (err.status) throw err })
-export const signOutEverywhere = () => ask(auth().signOut({ scope: 'global' }))
+export const signOut = () => ask(auth().signOut({ scope: 'local' })).catch(err => { if (err.status) throw err }).then(left)
+export const signOutEverywhere = () => ask(auth().signOut({ scope: 'global' })).then(left)
 export async function deleteAccount({ email, password }) {
   await signIn({ email, password }).catch(err => { throw err.code === 'invalid_credentials' ? new ApiError('The password is not correct.', err) : err })
   await ask(supabase.rpc('delete_my_account'))

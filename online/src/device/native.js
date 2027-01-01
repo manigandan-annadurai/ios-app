@@ -3,6 +3,7 @@ import { Ledgerly } from '@mobile/device/bridge.js'
 
 export const native = Capacitor.isNativePlatform()
 export const SIGN_IN = 'sign-in'
+export const PAYMENT = 'payment'
 // The iPhone Keychain or Android Keystore, in the shape that Supabase asks for.
 export const vault = {
   getItem: async key => (await Ledgerly.getSecret({ key })).value ?? null,

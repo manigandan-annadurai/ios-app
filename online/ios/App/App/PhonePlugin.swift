@@ -1,3 +1,4 @@
+import AVFoundation
 import Capacitor
 import Foundation
 import Security
@@ -13,6 +14,8 @@ public class PhonePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "getSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setSecret", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "removeSecret", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "scan", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "pay", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "ready", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "checkAsked", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "checkAnswer", returnType: CAPPluginReturnPromise)
@@ -48,6 +51,39 @@ public class PhonePlugin: CAPPlugin, CAPBridgedPlugin {
     private func fail(_ call: CAPPluginCall, _ status: OSStatus) {
         Logger(subsystem: "com.example.semippom", category: "vault").error("Keychain \(status, privacy: .public)")
         call.reject("The iPhone's safe storage did not work. Restart the iPhone and try again.", String(status))
+    }
+
+    /// Shows the camera and answers with the text of the first QR code, or with nothing if the person closes it.
+    @objc func scan(_ call: CAPPluginCall) {
+        AVCaptureDevice.requestAccess(for: .video) { allowed in
+            DispatchQueue.main.async {
+                guard allowed else {
+                    call.reject("The camera is off for Semippom. Turn it on in the iPhone Settings app, under Apps, Semippom.")
+                    return
+                }
+                guard AVCaptureDevice.default(for: .video) != nil, let page = self.bridge?.viewController else {
+                    call.reject("The camera is not available on this device.")
+                    return
+                }
+                let scanner = ScannerController { text in
+                    if let text { call.resolve(["text": text]) } else { call.resolve(["cancelled": true]) }
+                }
+                page.present(scanner, animated: true)
+            }
+        }
+    }
+
+    /// Opens Google Pay with the details filled in. It never reports back, so the page asks the person how it ended.
+    @objc func pay(_ call: CAPPluginCall) {
+        guard let query = call.getString("query"), let url = URL(string: "gpay://upi/pay?" + query) else {
+            call.reject("This code could not be opened. Try scanning it in Google Pay.")
+            return
+        }
+        DispatchQueue.main.async {
+            UIApplication.shared.open(url) { opened in
+                if opened { call.resolve() } else { call.reject("Google Pay did not open. Check that it is installed, then try again.") }
+            }
+        }
     }
 
     /// The page now shows its own copy of the splash, so the launch picture can go.

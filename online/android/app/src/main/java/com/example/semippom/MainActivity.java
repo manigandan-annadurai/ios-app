@@ -28,7 +28,7 @@ public class MainActivity extends BridgeActivity {
         getWindow().getDecorView().post(() -> lightBars(false, false));
     }
 
-    private FrameLayout cover() { return findViewById(android.R.id.content); }
+    FrameLayout cover() { return findViewById(android.R.id.content); }
 
     /** Used only by the GitHub build, on a simulated phone. */
     String checkPart() {

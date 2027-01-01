@@ -1,5 +1,6 @@
 package com.example.semippom;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -8,18 +9,23 @@ import android.provider.DocumentsContract;
 import android.util.Log;
 import androidx.activity.result.ActivityResult;
 import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
 import com.getcapacitor.util.WebColor;
 import java.io.InputStream;
 import java.io.OutputStream;
 
 /** What the shared screens cannot do from a web page. It carries the name that the shared code in mobile/src/device asks for. */
-@CapacitorPlugin(name = "Ledgerly")
+@CapacitorPlugin(name = "Ledgerly", permissions = @Permission(alias = "camera", strings = { Manifest.permission.CAMERA }))
 public class PhonePlugin extends Plugin {
+    private static final String GOOGLE_PAY = "com.google.android.apps.nbu.paisa.user";
+    private static final int PAY_CODE = 4021;
     private Vault vault;
 
     @Override
@@ -45,6 +51,46 @@ public class PhonePlugin extends Plugin {
     private static void fail(PluginCall call, Exception problem) {
         Log.e("semippom:vault", problem.getClass().getSimpleName()); // the name only
         call.reject("The phone's safe storage did not work. Restart the phone and try again.");
+    }
+
+    /** Shows the camera and answers with the text of the first QR code, or with nothing if the person closes it. */
+    @PluginMethod
+    public void scan(PluginCall call) {
+        if (getPermissionState("camera") == PermissionState.GRANTED) openScanner(call);
+        else requestPermissionForAlias("camera", call, "cameraAnswered");
+    }
+
+    @PermissionCallback
+    private void cameraAnswered(PluginCall call) {
+        if (getPermissionState("camera") == PermissionState.GRANTED) openScanner(call);
+        else call.reject("The camera is off for Semippom. Turn it on in your phone's Settings app, under Apps, Semippom, Permissions.");
+    }
+
+    private void openScanner(PluginCall call) {
+        getActivity().runOnUiThread(() -> new ScannerView(page(), text -> {
+            JSObject answer = new JSObject();
+            if (text == null) answer.put("cancelled", true); else answer.put("text", text);
+            call.resolve(answer);
+        }).open());
+    }
+
+    /** Opens Google Pay with the details filled in. Its answer cannot be relied on, so the page asks the person how it ended. */
+    @PluginMethod
+    public void pay(PluginCall call) {
+        String query = call.getString("query");
+        if (query == null) {
+            call.reject("This code could not be opened. Try scanning it in Google Pay.");
+            return;
+        }
+        getActivity().runOnUiThread(() -> {
+            try {
+                // Payment apps expect to be opened this way, although the answer is not used.
+                getActivity().startActivityForResult(new Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay?" + query)).setPackage(GOOGLE_PAY), PAY_CODE);
+                call.resolve();
+            } catch (ActivityNotFoundException | SecurityException missing) {
+                call.reject("Google Pay did not open. Check that it is installed, then try again.");
+            }
+        });
     }
 
     /** Asks where to keep a file, such as Downloads or Google Drive, and copies it there. */

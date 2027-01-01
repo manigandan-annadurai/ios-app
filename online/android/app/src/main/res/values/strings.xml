@@ -2,4 +2,9 @@
 <resources>
     <string name="app_name">Semippom</string>
     <string name="title_activity_main">Semippom</string>
+    <string name="scan_hint">Point the camera at a UPI QR code</string>
+    <string name="scan_failed">The camera could not start. Close this and try again.</string>
+    <string name="close">Close</string>
+    <string name="light_on">Turn on the light</string>
+    <string name="light_off">Turn off the light</string>
 </resources>

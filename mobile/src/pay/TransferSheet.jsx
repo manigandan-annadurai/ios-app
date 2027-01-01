@@ -5,6 +5,7 @@ import { Button } from '@app/components/Button.jsx'
 import { FormError, SelectField, TextField } from '@app/components/Field.jsx'
 import { Sheet } from '@app/components/Sheet.jsx'
 import { Loaded } from '@app/components/Status.jsx'
+import { brand } from '@app/config/brand.js'
 import { AmountField } from '@app/features/transactions/AmountField.jsx'
 import { accountOptions } from '@app/features/transactions/labels.js'
 import { api } from '@app/lib/api.js'
@@ -58,7 +59,7 @@ function TransferForm({ banks, onClose }) {
         <AmountField form={form} id="transfer-amount" tone="move" keypad={keypad} onFocus={() => setKeypad(true)} />
         <FormError form={form} />
         <div className="space-y-5" onFocus={() => setKeypad(false)}>
-          <SelectField form={form} name="accountId" label="From" hint="Choose this same bank in Google Pay. MG Wallet cannot choose it for you." options={accountOptions(banks)} inputProps={{ onChange: e => { form.setValue('accountId', e.target.value); if (e.target.value === to) receive(other(to)) } }} />
+          <SelectField form={form} name="accountId" label="From" hint={`Choose this same bank in Google Pay. ${brand.name} cannot choose it for you.`} options={accountOptions(banks)} inputProps={{ onChange: e => { form.setValue('accountId', e.target.value); if (e.target.value === to) receive(other(to)) } }} />
           <SelectField form={form} name="toAccountId" label="To" options={accountOptions(banks)} inputProps={{ onChange: e => { receive(e.target.value); if (e.target.value === from) form.setValue('accountId', other(from)) } }} />
           <TextField form={form} name="upiId" label={`UPI ID of ${bank(to).name}`} hint="Your own UPI ID that pays into this bank. It is saved for next time." placeholder="name@okbank" inputProps={{ inputMode: 'email', autoCapitalize: 'none', autoCorrect: 'off', spellCheck: false, maxLength: 320 }} />
         </div>

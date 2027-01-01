@@ -63,6 +63,14 @@ await step('the kept sign-in is encrypted', () => {
   const text = vault()
   if (!text.includes('name="sign-in"') || /access_token|example\.com|eyJ/.test(text)) throw new Error('It can be read')
 })
+await step('Scan & Pay asks for the camera, shows it, and closes with Back', async () => {
+  await tap(/Scan (&amp;|&) Pay/)
+  await until('the question about the camera', () => shell('dumpsys activity activities | grep -E "ResumedActivity"').includes('permissioncontroller'), 30)
+  await tap(/^(While using the app|Only this time)/i)
+  await see(/Point the camera at a UPI QR code/); await wait(5000); picture('scanner')
+  back(); await see(/50,000/)
+  if (!inFront()) throw new Error('Back left the app instead of closing the scanner')
+})
 await step('without internet it says so, and goes on when internet is back', async () => {
   stop(); shell('cmd connectivity airplane-mode enable'); await wait(3000)
   try { start(); await see(/You are offline/); await wait(1000); picture('offline') } finally { shell('cmd connectivity airplane-mode disable') }

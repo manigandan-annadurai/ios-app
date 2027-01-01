@@ -25,6 +25,12 @@
         </activity>
     </application>
 
+    <queries>
+        <package android:name="com.google.android.apps.nbu.paisa.user" />
+    </queries>
+
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Without this the page always believes that it is online. -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />

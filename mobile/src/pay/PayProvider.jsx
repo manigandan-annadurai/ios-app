@@ -10,7 +10,7 @@ import { markSaved } from '@app/lib/motion.js'
 import { useAccounts, useNames } from '@app/lib/queries.js'
 import { useMoney } from '@app/lib/session.jsx'
 import { Ledgerly } from '../device/bridge.js'
-import { useDevice } from '../device/useDevice.js'
+import { forgetPayment, usePayment } from './kept.js'
 import { findOption, PaidFrom, payingAccounts, payOptions } from './PaidFrom.jsx'
 import { PaySheet } from './PaySheet.jsx'
 import { TransferSheet } from './TransferSheet.jsx'
@@ -33,10 +33,10 @@ function Outcome({ payment, onLater }) {
   const accounts = useAccounts().data
   const options = transfer || !accounts ? [] : payOptions(payingAccounts(accounts))
   const paid = useSave({
-    save: async () => { const saved = await api.post('/transactions', entry, key); await Ledgerly.clearPayment(); return saved },
+    save: async () => { const saved = await api.post('/transactions', entry, key); await forgetPayment(); return saved },
     onDone: t => { markSaved(t.id); toast(`${transfer ? 'Transfer' : 'Expense'} of ${money(t.amountPaise)} saved`) }
   })
-  const unpaid = useSave({ save: () => Ledgerly.clearPayment(), onDone: () => toast('Nothing was saved') })
+  const unpaid = useSave({ save: () => forgetPayment(), onDone: () => toast('Nothing was saved') })
   const busy = paid.isPending || unpaid.isPending
   return (
     <Sheet modal={changing ? 1 : options.length > 1 ? 0.6 : 0.5} title="Did it go through?" onClose={onLater}>
@@ -55,7 +55,7 @@ function Outcome({ payment, onLater }) {
   )
 }
 export function PayProvider({ children }) {
-  const payment = useDevice()?.payment
+  const payment = usePayment()
   const [step, setStep] = useState(null)
   const [later, setLater] = useState(false)
   useEffect(() => {

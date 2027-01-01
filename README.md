@@ -178,7 +178,7 @@ The app cannot confirm a payment, and Google Pay may refuse some codes opened th
 
 ## Semippom, the online edition
 
-A separate app with sign-in, in `online/`. The plan is in [docs/MANY-USERS-PLAN.md](docs/MANY-USERS-PLAN.md). It has the sign-in pages and all the money pages, in a browser and as an iPhone and Android app that install beside MG Wallet. Receipt photos, reminders, the widget, Face ID, Scan & Pay and moving records from MG Wallet are not there yet. Use made-up data only.
+A separate app with sign-in, in `online/`. The plan is in [docs/MANY-USERS-PLAN.md](docs/MANY-USERS-PLAN.md). It has the sign-in pages and all the money pages, in a browser and as an iPhone and Android app that install beside MG Wallet. The phone apps also have Scan & Pay. Receipt photos, reminders, the widget, Face ID and moving records from MG Wallet are not there yet. Use made-up data only.
 
 The pages are the ones MG Wallet uses (`mobile/src/Tabs.jsx`). They ask one Supabase Edge Function, `online/server`, which checks the sign-in and then runs MG Wallet's own money rules (`mobile/src/local`) on Postgres, as that person. In a browser the sign-in is kept in memory only, so reloading the page signs you out. The phone apps keep it in the iPhone Keychain or, encrypted with an Android Keystore key, in the app's own storage. The apps need internet for everything.
 

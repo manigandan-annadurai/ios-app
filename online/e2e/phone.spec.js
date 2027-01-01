@@ -1,6 +1,6 @@
 // The pages as they are inside the phone apps, with a stand-in for the phone around them.
 import { expect, test } from '@playwright/test'
-import { arrived, button, dialog, EMAIL, field, heading, more, nothingKept, PASSWORD, signIn, tab, watch } from './helpers.js'
+import { arrived, button, closed, dialog, EMAIL, field, heading, more, nothingKept, PASSWORD, shown, signIn, tab, watch } from './helpers.js'
 import { asPhone, newPhone } from './phone.js'
 import { fakeSupabase } from './supabase.js'
 
@@ -131,6 +131,106 @@ test('on an iPhone the clock is light on a night sky, and exports open the share
   await view.getByRole('button', { name: 'Export' }).click()
   await (await dialog(page, 'Export transactions')).getByRole('button', { name: /CSV file/ }).click()
   await expect.poll(() => called('share').length).toBe(1)
+})
+const scan = async (page, code) => { phone.code = code; await (await arrived(page, 'Overview')).getByRole('button', { name: 'Scan & Pay' }).click() }
+const SHOP = 'upi://pay?pa=kumar@okbank&pn=Kumar%20Stores&am=120&cu=INR'
+test('Scan & Pay opens Google Pay and saves only after a yes', async ({ page }) => {
+  const problems = watch(page)
+  await asPhone(page, phone)
+  await page.goto('/')
+  await signIn(page)
+  await scan(page, null) // closed without a code
+  await closed(page)
+  await scan(page, 'https://example.com/menu')
+  let d = await dialog(page, 'Scan & Pay')
+  await expect(d.getByRole('alert')).toContainText('not a UPI payment code')
+  await d.getByRole('button', { name: 'Close' }).last().click()
+  await closed(page)
+
+  // Without Google Pay nothing is kept.
+  phone.noGooglePay = true
+  await scan(page, SHOP)
+  d = await dialog(page, 'Pay')
+  await expect(d.getByText('kumar@okbank')).toBeVisible()
+  await d.locator('label', { hasText: 'Dining' }).click()
+  await d.getByRole('button', { name: 'Open Google Pay' }).click()
+  await expect(d.getByText('Google Pay did not open.')).toBeVisible()
+  expect(phone.kept.payment).toBeUndefined()
+  phone.noGooglePay = false
+  await d.getByRole('button', { name: 'Open Google Pay' }).click()
+  d = await dialog(page, 'Did it go through?')
+  expect(called('pay').at(-1).options).toEqual({ query: 'pa=kumar@okbank&pn=Kumar%20Stores&am=120&cu=INR' })
+  await nothingKept(page)
+
+  // The question comes back after a restart, and only the yes saves the expense.
+  await page.goto('/')
+  d = await dialog(page, 'Did it go through?')
+  await expect(shown(page).getByTestId('available')).toHaveText('₹50,001')
+  await d.getByRole('button', { name: 'Yes, save the expense' }).click()
+  await closed(page)
+  await expect(shown(page).getByTestId('available')).toHaveText('₹49,881')
+  expect(phone.kept.payment).toBeUndefined()
+  expect(problems).toEqual([])
+})
+test('a payment without an answer stays with its owner', async ({ page }) => {
+  await asPhone(page, phone)
+  await page.goto('/')
+  await signIn(page)
+  const pay = async () => {
+    await scan(page, SHOP)
+    const d = await dialog(page, 'Pay')
+    await d.locator('label', { hasText: 'Dining' }).click()
+    await d.getByRole('button', { name: 'Open Google Pay' }).click()
+    return dialog(page, 'Did it go through?')
+  }
+  await pay()
+  // Somebody else's question is not shown.
+  const mine = phone.kept.payment
+  phone.kept.payment = JSON.stringify({ ...JSON.parse(mine), owner: crypto.randomUUID() })
+  await page.goto('/')
+  await arrived(page, 'Overview')
+  await opened(page)
+  await closed(page)
+  phone.kept.payment = mine
+  await page.goto('/')
+  const d = await dialog(page, 'Did it go through?')
+  await d.getByRole('button', { name: 'Close' }).click()
+  await closed(page)
+  await more(page, 'Settings')
+  await button(page, 'Sign out').click()
+  await heading(page, 'Welcome back')
+  await expect.poll(() => phone.kept).toEqual({})
+})
+test('a transfer between two banks with Google Pay', async ({ page }) => {
+  await supabase.ledger(EMAIL, 'POST', '/accounts', { name: 'SBI', type: 'savings', openingPaise: 100000 })
+  await asPhone(page, phone)
+  await page.goto('/')
+  await signIn(page)
+  const view = await more(page, 'Accounts')
+  await view.getByRole('button', { name: 'Transfer with Google Pay' }).click()
+  let d = await dialog(page, 'Self transfer')
+  await expect(d.getByText('Semippom cannot choose it for you.')).toBeVisible()
+  await d.locator('#transfer-amount').fill('500')
+  await d.getByLabel('UPI ID of SBI').fill('priya@oksbi')
+  await d.getByRole('button', { name: 'Open Google Pay' }).click()
+  d = await dialog(page, 'Did it go through?')
+  await d.getByRole('button', { name: 'Yes, save the transfer' }).click()
+  await closed(page)
+  await expect(shown(page).getByRole('link', { name: /SBI/ })).toContainText('₹1,500')
+  const sbi = (await supabase.ledger(EMAIL, 'GET', '/accounts')).find(a => a.name === 'SBI')
+  expect(sbi.upiId).toBe('priya@oksbi')
+})
+test('the opening plays once and then leaves, also without movement', async ({ page }) => {
+  await asPhone(page, phone)
+  for (const reducedMotion of ['no-preference', 'reduce']) {
+    await page.emulateMedia({ reducedMotion })
+    await page.goto('/')
+    await page.waitForSelector('#splash.done')
+    expect(await page.evaluate(() => [...document.querySelectorAll('#splash img')].every(i => i.complete && i.naturalWidth > 0))).toBe(true)
+    await expect(page.locator('#splash .whole')).toHaveCSS('visibility', reducedMotion === 'reduce' ? 'visible' : 'hidden')
+    await opened(page)
+    await heading(page, 'Welcome back')
+  }
 })
 test('the check that the GitHub build runs on a simulated phone', async ({ page }) => {
   supabase.confirm = false

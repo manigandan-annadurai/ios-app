@@ -23,7 +23,7 @@ export async function signIn(page, password = PASSWORD, email = EMAIL) {
   await field(page, 'Password').fill(password)
   await button(page, 'Sign in').click()
 }
-const shown = page => page.locator('ion-router-outlet > .ion-page:not(.ion-page-hidden):not(.ion-page-invisible)')
+export const shown = page => page.locator('ion-router-outlet > .ion-page:not(.ion-page-hidden):not(.ion-page-invisible)')
 export async function arrived(page, title) {
   await expect(shown(page)).toHaveCount(1)
   await expect(shown(page).locator('h1').first()).toHaveText(title)

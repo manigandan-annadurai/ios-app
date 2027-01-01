@@ -9,13 +9,14 @@ const shared = at('../client/src/')
 // The online edition shares its screens with the web client and its frame with the offline phone app.
 // A file in src/overrides replaces the client file at the same path. These come from the offline app.
 const phone = at('../mobile/src/overrides/')
-const FROM_PHONE = ['components/Page.jsx', 'components/Sheet.jsx']
+const FROM_PHONE = ['components/Page.jsx', 'components/Sheet.jsx', 'features/accounts/UpiIds.jsx']
 const useOverrides = {
   name: 'online-overrides', enforce: 'pre',
   async resolveId(source, importer, options) {
     if (!importer || !(source.startsWith('.') || source.startsWith(shared))) return null
     const found = await this.resolve(source, importer, { ...options, skipSelf: true })
     const file = found && normalizePath(found.id).split('?')[0]
+    if (file === at('../mobile/src/pay/kept.js')) return at('./src/device/kept.js')
     if (!file?.startsWith(shared)) return null
     const path = file.slice(shared.length)
     const replacement = at('./src/overrides/') + path
@@ -32,13 +33,12 @@ const keepIonicSpacing = {
     return { code: code.replace(reset, ':where(:not(.ios)), $1'), map: null }
   }
 }
-// The phone apps ("vite build --mode phone") open with MG Wallet's splash, with this app's logo in place of the ring.
+// The phone apps ("vite build --mode phone") open with the moving logo in splash.html.
 const splash = {
   name: 'phone-splash',
   transformIndexHtml(html) {
-    const from = readFileSync(at('../mobile/index.html'), 'utf8')
-    const style = /<style>[\s\S]*?<\/style>/.exec(from)[0], picture = /<div id="splash"[\s\S]*?<\/div>.*<\/div>/.exec(from)[0]
-    return html.replace('</head>', `${style}</head>`).replace('<div id="root"></div>', `<div id="root"></div>${picture.replace(/<svg[^>]*>.*<\/svg>/, '')}`)
+    const [, style, picture] = /(<style>[\s\S]*<\/style>)\s*(<div id="splash"[\s\S]*<\/div>)/.exec(readFileSync(at('./splash.html'), 'utf8'))
+    return html.replace('</head>', () => `${style}</head>`).replace('<div id="root"></div>', found => found + picture)
   }
 }
 export default defineConfig(({ mode }) => ({
