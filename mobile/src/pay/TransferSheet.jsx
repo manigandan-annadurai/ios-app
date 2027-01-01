@@ -15,6 +15,7 @@ import { hasName } from '@app/lib/person.js'
 import { useAccounts } from '@app/lib/queries.js'
 import { useSession, useToday } from '@app/lib/session.jsx'
 import { isUpiId, sameUpi, upiIdsOf } from '@app/lib/upi.js'
+import { InsideSteps } from './InsideSteps.jsx'
 import { startPayment } from './start.js'
 import { selfTransferQuery } from './upi.js'
 
@@ -32,6 +33,7 @@ function TransferForm({ title, banks, start, onClose }) {
   const today = useToday()
   const { user } = useSession()
   const [keypad, setKeypad] = useState(true)
+  const [inside, setInside] = useState(null)
   const bank = id => banks.find(a => a.id === id)
   const receiver = bank(start) ?? banks[1]
   // The money most likely comes from the bank that holds the most.
@@ -48,7 +50,7 @@ function TransferForm({ title, banks, start, onClose }) {
     save: async ({ upiId, ...move }, key) => {
       const to = bank(move.toAccountId)
       if (!has(to, upiId)) await api.put(`/accounts/${to.id}`, { name: to.name, type: to.type, openingPaise: to.openingPaise, creditLimitPaise: null, archived: false, upiId })
-      await startPayment({ query: selfTransferQuery({ upiId, name: hasName(user) ? user.name : to.name, amountPaise: move.amountPaise }), key, entry: { type: 'transfer', ...move, method: 'bank', date: today } })
+      await startPayment({ inside: Boolean(inside), upiId, query: selfTransferQuery({ upiId, name: hasName(user) ? user.name : to.name, amountPaise: move.amountPaise }), key, entry: { type: 'transfer', ...move, method: 'bank', date: today } })
     },
     onDone: onClose
   })
@@ -56,8 +58,14 @@ function TransferForm({ title, banks, start, onClose }) {
   const receive = id => { form.setValue('toAccountId', id); form.setValue('upiId', bank(id).upiId ?? ''); form.clearErrors(['toAccountId', 'upiId']) }
   // Picking the same bank on one side moves the other side away from it.
   const other = id => banks.find(a => a.id !== id).id
+  if (inside) return (
+    <Sheet title="Pay inside Google Pay" onClose={onClose} dirty footer={<><Button look="secondary" onClick={() => setInside(null)}>Back</Button><Button className="flex-1" pending={form.pending} onClick={form.submit}>Copy and open</Button></>}>
+      <FormError form={form} />
+      <InsideSteps transfer upiId={inside.upiId} amountPaise={inside.amountPaise} to={bank(inside.toAccountId).name} from={bank(inside.accountId).name} />
+    </Sheet>
+  )
   return (
-    <Sheet title={title} onClose={onClose} onSubmit={form.submit} dirty={form.dirty} initialFocus="[name=amountPaise]" footer={<Button type="submit" className="flex-1" pending={form.pending}>Open Google Pay</Button>}>
+    <Sheet title={title} onClose={onClose} onSubmit={form.submit} dirty={form.dirty} initialFocus="[name=amountPaise]" footer={<div className="grid flex-1 gap-2"><Button type="submit" pending={form.pending}>Open Google Pay</Button><Button look="secondary" disabled={form.pending} onClick={form.handleSubmit(setInside)}>Pay inside Google Pay</Button></div>}>
       <div className="space-y-5">
         <AmountField form={form} id="transfer-amount" tone="move" keypad={keypad} onFocus={() => setKeypad(true)} />
         <FormError form={form} />

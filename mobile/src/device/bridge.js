@@ -13,7 +13,7 @@ const web = () => {
     setLock: async ({ on }) => { write({ lockOn: on }); return { lockOn: on } },
     updateWidget: async figures => write({ widget: figures }),
     scan: async () => { if (previewCode) return { text: previewCode }; throw new Error('The scanner works in the phone app.') },
-    pay: async ({ query, payment }) => write({ opened: `gpay://upi/pay?${query}`, payment }),
+    pay: async ({ query, copy, payment }) => write({ opened: copy ? 'gpay://' : `gpay://upi/pay?${query}`, copied: copy, payment }),
     clearPayment: async () => write({ payment: undefined }),
     ready: async () => {},
     unlocked: async () => window.previewLock, // a promise set by the tests

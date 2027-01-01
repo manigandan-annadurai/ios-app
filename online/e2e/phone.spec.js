@@ -162,6 +162,14 @@ test('Scan & Pay opens Google Pay and saves only after a yes', async ({ page }) 
   expect(called('pay').at(-1).options).toEqual({ query: 'pa=kumar@okbank&pn=Kumar%20Stores&am=120&cu=INR' })
   await nothingKept(page)
 
+  // Refused by Google Pay: the same payment, with only the UPI ID copied.
+  await d.getByRole('button', { name: 'Pay inside it' }).click()
+  d = await dialog(page, 'Pay inside Google Pay')
+  await d.getByRole('button', { name: 'Copy and open' }).click()
+  d = await dialog(page, 'Did it go through?')
+  expect(called('pay').at(-1).options).toEqual({ copy: 'kumar@okbank' })
+  expect(JSON.parse(phone.kept.payment).payment.upiId).toBe('kumar@okbank')
+
   // The question comes back after a restart, and only the yes saves the expense.
   await page.goto('/')
   d = await dialog(page, 'Did it go through?')

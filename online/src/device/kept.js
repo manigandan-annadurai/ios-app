@@ -15,9 +15,9 @@ export const isPaying = async () => Boolean(await load())
 export const usePayment = () => useQuery({ queryKey: ['payment'], queryFn: load }).data
 export const forgetPayment = () => vault.removeItem(PAYMENT)
 /** Keeps the payment first and then opens Google Pay, because the phone may close this app meanwhile. */
-export async function openGooglePay({ query, payment }) {
+export async function openGooglePay({ query, copy, payment }) {
   const owner = await keptPerson()
   if (!owner) throw new Error('You are signed out. Sign in again.')
   await vault.setItem(PAYMENT, JSON.stringify({ owner, payment }))
-  try { await Ledgerly.pay({ query }) } catch (err) { await forgetPayment(); throw err }
+  try { await Ledgerly.pay({ query, copy }) } catch (err) { await forgetPayment(); throw err }
 }

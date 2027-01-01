@@ -140,13 +140,17 @@ public class PhonePlugin: CAPPlugin, CAPBridgedPlugin {
         }
     }
 
-    /// Opens Google Pay with the details filled in. It never reports back, so the page asks the person how it ended.
+    /// Opens Google Pay with the details filled in, or with only the UPI ID copied when the person pays there as usual.
+    /// It never reports back, so the page asks the person how it ended.
     @objc func pay(_ call: CAPPluginCall) {
-        guard let query = call.getString("query"), let url = URL(string: "gpay://upi/pay?" + query) else {
+        let copied = call.getString("copy")
+        guard let url = URL(string: copied == nil ? "gpay://upi/pay?" + (call.getString("query") ?? "") : "gpay://"), copied != nil || call.getString("query") != nil else {
             call.reject("This code could not be opened. Try scanning it in Google Pay.")
             return
         }
         DispatchQueue.main.async {
+            // The copied UPI ID stays on this iPhone and is gone after ten minutes.
+            if let copied { UIPasteboard.general.setItems([["public.utf8-plain-text": copied]], options: [.localOnly: true, .expirationDate: Date().addingTimeInterval(600)]) }
             UIApplication.shared.open(url) { opened in
                 if opened { call.resolve() } else { call.reject("Google Pay did not open. Check that it is installed, then try again.") }
             }

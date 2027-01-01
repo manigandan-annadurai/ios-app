@@ -5,5 +5,5 @@ export { isPaying } from '../device/useDevice.js'
 
 export const usePayment = () => useDevice()?.payment
 /** Keeps the payment first and then opens Google Pay, because the phone may close this app meanwhile. */
-export const openGooglePay = ({ query, payment }) => Ledgerly.pay({ query, payment: JSON.stringify(payment) })
+export const openGooglePay = ({ query, copy, payment }) => Ledgerly.pay({ query, copy, payment: JSON.stringify(payment) })
 export const forgetPayment = () => Ledgerly.clearPayment()

@@ -197,6 +197,8 @@ await step('without Google Pay nothing is kept waiting', async () => {
   start()
   const said = await inPage(() => window.Capacitor.Plugins.Ledgerly.pay({ query: 'pa=shop@bank&am=1.00&cu=INR', payment: '{"key":"x"}' }).then(() => 'opened', e => e.message))
   if (!said.startsWith('Google Pay did not open')) throw new Error(said)
+  const inside = await inPage(() => window.Capacitor.Plugins.Ledgerly.pay({ copy: 'shop@bank', payment: '{"key":"x"}' }).then(() => 'opened', e => e.message))
+  if (!inside.startsWith('Google Pay did not open')) throw new Error(inside)
   if (kept('shared_prefs/ledgerly.xml').includes('name="payment"')) throw new Error('The payment was kept')
 })
 await step('backup and restore through the phone database', async () => {

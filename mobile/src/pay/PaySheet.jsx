@@ -14,6 +14,7 @@ import { useAccounts, useApi, useCategories } from '@app/lib/queries.js'
 import { useMoney, useToday } from '@app/lib/session.jsx'
 import { shopKey } from '@app/lib/shops.js'
 import { findOption, PaidFrom, payingAccounts, payOptions } from './PaidFrom.jsx'
+import { InsideSteps } from './InsideSteps.jsx'
 import { startPayment } from './start.js'
 import { payQuery } from './upi.js'
 
@@ -56,19 +57,26 @@ function PayForm({ payee, onClose, accounts, categories, recent }) {
   const pick = value => { const { accountId, upiId } = options.find(o => o.value === value); return { accountId, upiId } }
   const form = useApiForm({
     schema, defaultValues: { amountPaise: toInput(payee.amountPaise), categoryId: categories.some(c => c.id === shop?.categoryId) ? shop.categoryId : '', from: (lastHere ?? findOption(options, recent) ?? options[0]).value },
-    save: ({ from, ...input }, key) => startPayment({ query: payQuery(payee, input.amountPaise), key, entry: { type: 'expense', ...input, ...pick(from), merchant, method: 'upi', date: today } }),
+    save: ({ from, ...input }, key) => startPayment({ inside: review?.inside, upiId: payee.upiId, query: payQuery(payee, input.amountPaise), key, entry: { type: 'expense', ...input, ...pick(from), merchant, method: 'upi', date: today } }),
     onDone: onClose
   })
   const from = useWatch({ control: form.control, name: 'from' })
   const choice = options.length > 1
+  const chosen = review && options.find(o => o.value === review.from)
+  if (review?.inside) return (
+    <Sheet title="Pay inside Google Pay" onClose={onClose} dirty footer={<><Button look="secondary" onClick={() => setReview(null)}>Back</Button><Button className="flex-1" pending={form.pending} onClick={form.submit}>Copy and open</Button></>}>
+      <FormError form={form} />
+      <InsideSteps upiId={payee.upiId} amountPaise={review.amountPaise} to={merchant} from={chosen.upiId ? `${chosen.name}, ${chosen.upiId}` : chosen.name} />
+    </Sheet>
+  )
   if (review) return (
     <Sheet title="Choose in Google Pay" onClose={onClose} dirty footer={<><Button look="secondary" onClick={() => setReview(null)}>Back</Button><Button className="flex-1" pending={form.pending} onClick={form.submit}>Open Google Pay</Button></>}>
       <FormError form={form} />
-      <Reminder option={options.find(o => o.value === review.from)} amountPaise={review.amountPaise} merchant={merchant} />
+      <Reminder option={chosen} amountPaise={review.amountPaise} merchant={merchant} />
     </Sheet>
   )
   return (
-    <Sheet title="Pay" onClose={onClose} onSubmit={choice ? form.handleSubmit(setReview) : form.submit} dirty={form.dirty} initialFocus="[name=amountPaise]" footer={<Button type="submit" className="flex-1" pending={form.pending}>{choice ? 'Continue' : 'Open Google Pay'}</Button>}>
+    <Sheet title="Pay" onClose={onClose} onSubmit={choice ? form.handleSubmit(setReview) : form.submit} dirty={form.dirty} initialFocus="[name=amountPaise]" footer={<div className="grid flex-1 gap-2"><Button type="submit" pending={form.pending}>{choice ? 'Continue' : 'Open Google Pay'}</Button><Button look="secondary" disabled={form.pending} onClick={form.handleSubmit(values => setReview({ ...values, inside: true }))}>Pay inside Google Pay</Button></div>}>
       <div className="space-y-5">
         <div>
           <p className="text-xl leading-tight font-bold tracking-tight break-words">{merchant}</p>

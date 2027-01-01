@@ -3,6 +3,8 @@ package com.example.ledgerly;
 import android.Manifest;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -100,22 +102,33 @@ public class LedgerlyPlugin extends Plugin {
         }).open());
     }
 
+    /** With a UPI ID to copy, Google Pay opens at its own start and knows nothing of this payment. */
+    private void openGooglePay(String query, String copied) {
+        if (copied == null) {
+            // Payment apps expect to be opened this way, although the answer is not used.
+            getActivity().startActivityForResult(new Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay?" + query)).setPackage(GOOGLE_PAY), PAY_CODE);
+            return;
+        }
+        Intent open = getContext().getPackageManager().getLaunchIntentForPackage(GOOGLE_PAY);
+        if (open == null) throw new ActivityNotFoundException();
+        getContext().getSystemService(ClipboardManager.class).setPrimaryClip(ClipData.newPlainText("UPI ID", copied));
+        getActivity().startActivity(open);
+    }
+
     /**
-     * Opens Google Pay with the details filled in. Its answer cannot be relied on, so the payment is kept until the person says how it ended.
+     * Opens Google Pay with the details filled in, or with only the UPI ID copied. Its answer cannot be relied on, so the payment is kept until the person says how it ended.
      */
     @PluginMethod
     public void pay(PluginCall call) {
-        String query = call.getString("query"), payment = call.getString("payment");
-        if (query == null || payment == null) {
+        String query = call.getString("query"), copied = call.getString("copy"), payment = call.getString("payment");
+        if ((query == null && copied == null) || payment == null) {
             call.reject("This code could not be opened. Try scanning it in Google Pay.");
             return;
         }
         getActivity().runOnUiThread(() -> {
             store().edit().putString(PAYMENT, payment).commit();
             try {
-                Intent open = new Intent(Intent.ACTION_VIEW, Uri.parse("upi://pay?" + query)).setPackage(GOOGLE_PAY);
-                // Payment apps expect to be opened this way, although the answer is not used.
-                getActivity().startActivityForResult(open, PAY_CODE);
+                openGooglePay(query, copied);
                 page().lock().expectNoReturn();
                 call.resolve();
             } catch (ActivityNotFoundException | SecurityException missing) {
